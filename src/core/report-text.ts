@@ -19,8 +19,10 @@ function providerLines({ name, outcome }: ProviderResult): string[] {
   return [
     `${name}: ${pillLabel(report)}, ${report.headline} ${report.caption}`,
     ...(report.tags.length > 0 ? [`  Tags: ${report.tags.join(', ')}`] : []),
-    ...report.facts.map((fact) => `  ${fact.label}: ${fact.value}`),
-    ...(report.lists ?? []).map(
+    ...[...report.facts, ...(report.more?.facts ?? [])].map(
+      (fact) => `  ${fact.label}: ${fact.value}`,
+    ),
+    ...[...(report.lists ?? []), ...(report.more?.lists ?? [])].map(
       (list) =>
         `  ${list.label}: ${list.items.map((item) => `${item.name} ${item.detail}`.trim()).join(', ')}`,
     ),

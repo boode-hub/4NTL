@@ -9,7 +9,9 @@ import {
   SETTINGS_ERRORS,
   type LookupErrorCode,
   type LookupFailure,
+  type Fact,
   type LookupOutcome,
+  type ReportList,
 } from '../core/result';
 import { h, icon, ICONS, sharinganEye } from './dom';
 import { providerLogo } from './logos';
@@ -167,6 +169,40 @@ function failureSection(
   );
 }
 
+function facts(items: readonly Fact[]): HTMLElement {
+  return h(
+    'dl',
+    { class: 'facts' },
+    ...items.flatMap((fact) => [h('dt', {}, fact.label), h('dd', {}, fact.value)]),
+  );
+}
+
+function lists(items: readonly ReportList[]): HTMLElement {
+  return h(
+    'div',
+    { class: 'lists' },
+    ...items.map((list) =>
+      h(
+        'div',
+        { class: ['list', list.wide && 'wide', list.prose && 'prose'].filter(Boolean).join(' ') },
+        h('div', { class: 'list-label' }, list.label),
+        h(
+          'ol',
+          {},
+          ...list.items.map((item) =>
+            h(
+              'li',
+              {},
+              h('span', { class: 'list-name', attrs: { title: item.name } }, item.name),
+              item.detail && h('span', { class: 'list-detail' }, item.detail),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 export function renderSection(
   provider: ProviderInfo,
   state: SectionState,
@@ -208,37 +244,18 @@ export function renderSection(
     report.score !== undefined && gauge(report.score),
     report.tags.length > 0 &&
       h('div', { class: 'tags' }, ...report.tags.map((tag) => h('span', { class: 'tag' }, tag))),
-    report.facts.length > 0 &&
+    report.facts.length > 0 && facts(report.facts),
+    report.lists && report.lists.length > 0 && lists(report.lists),
+    report.more &&
       h(
-        'dl',
-        { class: 'facts' },
-        ...report.facts.flatMap((fact) => [h('dt', {}, fact.label), h('dd', {}, fact.value)]),
-      ),
-    report.lists &&
-      report.lists.length > 0 &&
-      h(
-        'div',
-        { class: 'lists' },
-        ...report.lists.map((list) =>
-          h(
-            'div',
-            {
-              class: ['list', list.wide && 'wide', list.prose && 'prose'].filter(Boolean).join(' '),
-            },
-            h('div', { class: 'list-label' }, list.label),
-            h(
-              'ol',
-              {},
-              ...list.items.map((item) =>
-                h(
-                  'li',
-                  {},
-                  h('span', { class: 'list-name', attrs: { title: item.name } }, item.name),
-                  item.detail && h('span', { class: 'list-detail' }, item.detail),
-                ),
-              ),
-            ),
-          ),
+        'details',
+        { class: 'more' },
+        h('summary', {}, 'More details'),
+        h(
+          'div',
+          { class: 'more-body', attrs: { tabindex: '0' } },
+          report.more.facts.length > 0 && facts(report.more.facts),
+          report.more.lists.length > 0 && lists(report.more.lists),
         ),
       ),
     report.note && h('p', { class: 'report-note' }, report.note),

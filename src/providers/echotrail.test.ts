@@ -156,6 +156,81 @@ describe('EchoTrail', () => {
     expect(report.facts.map((fact) => fact.label)).not.toContain('Typical path');
   });
 
+  it('full record: 5 rows per list, but only the top 3 hashes', () => {
+    const many = (key: string) =>
+      Array.from({ length: 10 }, (_, i) => ({ [key]: `${i}`.repeat(8), count: 10 - i }));
+    const report = toReport(PUTTY, {
+      ...FULL,
+      parents: { top: many('name') },
+      paths: { top: many('path') },
+      hashes: { top: many('sha256') },
+    });
+    const rowsOf = (label: string) => report.lists?.find((l) => l.label === label)?.items.length;
+    expect(rowsOf('Top parents')).toBe(5);
+    expect(rowsOf('Top paths')).toBe(5);
+    expect(rowsOf('Top hashes (SHA-256)')).toBe(3);
+  });
+
+  it('full record: the rest folds away under More details, top 5 of each', () => {
+    const report = toReport(PUTTY, {
+      ...FULL,
+      hashes: {
+        top: Array.from({ length: 6 }, (_, i) => ({ sha256: `${i}`.repeat(64), count: 9 - i })),
+      },
+      intel: {
+        normal_behavior: 'Started by the user.',
+        mitre_techniques: ['T1021.004', 7, 'T1105'],
+      },
+      classification: { ...FULL.classification, related_processes: ['pscp.exe'] },
+      lab: { persistence: { present: true, kinds: ['run_key'] } },
+      command_lines: Array.from({ length: 8 }, (_, i) => ({
+        pattern: `putty -${i}`,
+        count: 8 - i,
+      })),
+      network: [{ dst: 'example.com', port: 22, proto: 'tcp', count: 4 }, { ip: '10.0.0.1' }, {}],
+      http: [{ method: 'GET', host: 'example.com', path: '/a', count: 1 }],
+      dns: 'not a list',
+    });
+    // The card itself keeps its short form.
+    expect(report.lists?.find((l) => l.label === 'Top hashes (SHA-256)')?.items).toHaveLength(3);
+    expect(report.facts.map((f) => f.label)).not.toContain('Normal behavior');
+    expect(report.more?.facts).toEqual([
+      { label: 'Normal behavior', value: 'Started by the user.' },
+      { label: 'MITRE ATT&CK', value: 'T1021.004, T1105' },
+      { label: 'Related', value: 'pscp.exe' },
+      { label: 'Persistence', value: 'run_key' },
+    ]);
+    const more = (label: string) => report.more?.lists.find((l) => l.label === label)?.items;
+    expect(more('More hashes')?.map((i) => i.name)).toEqual(['3'.repeat(64), '4'.repeat(64)]);
+    expect(more('Command lines')).toHaveLength(5);
+    expect(more('Network')).toEqual([
+      { name: 'example.com:22 (tcp)', detail: '4×' },
+      { name: '10.0.0.1', detail: '' },
+    ]);
+    expect(more('HTTP')).toEqual([{ name: 'GET example.com /a', detail: '1×' }]);
+    expect(more('DNS queries')).toBeUndefined();
+  });
+
+  it('hashes as a bare list or under another key still show, top 3', () => {
+    const report = toReport(PUTTY, {
+      ...FULL,
+      hashes: [
+        { hash: 'a'.repeat(64), count: 9 },
+        { sha1: 'b'.repeat(40), count: 8 },
+        { md5: 'c'.repeat(32), count: 7 },
+        { sha256: 'd'.repeat(64), count: 6 },
+      ],
+    });
+    expect(
+      report.lists?.find((l) => l.label === 'Top hashes (SHA-256)')?.items.map((i) => i.name),
+    ).toEqual(['a'.repeat(64), 'b'.repeat(40), 'c'.repeat(32)]);
+  });
+
+  it('full record with nothing more to show: no More details', () => {
+    expect(toReport(PUTTY, FULL).more).toBeUndefined();
+    expect(toReport(PUTTY, SUMMARY).more).toBeUndefined();
+  });
+
   it.each([
     [81.69, '82%'],
     [1.36, '1.4%'],

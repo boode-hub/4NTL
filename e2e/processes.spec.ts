@@ -114,6 +114,62 @@ test('off: a process name is not an indicator, and nothing is downloaded', async
   expect(await api.calls()).toEqual([]);
 });
 
+test('EchoTrail: More details opens the rest of the record, which scrolls inside', async ({
+  page,
+  settings,
+  menuClick,
+  api,
+}) => {
+  const rows = (key: string) =>
+    Array.from({ length: 8 }, (_, i) => ({ [key]: `entry-${i}`, count: 100 - i }));
+  await api.routes([
+    {
+      prefix: 'https://api.echotrail.io/',
+      responses: [
+        {
+          status: 200,
+          body: {
+            ...FULL_RECORD,
+            intel: { normal_behavior: 'Runs DLL exports.', mitre_techniques: ['T1218.011'] },
+            command_lines: rows('pattern'),
+            dll_loads: rows('pattern'),
+            registry_writes: rows('pattern'),
+            file_writes: rows('pattern'),
+            network: [{ dst: 'example.com', port: 443, proto: 'tcp', count: 3 }],
+          },
+        },
+      ],
+    },
+    ...ROUTES.slice(1),
+  ]);
+  await settings(ON_WITH_ECHOTRAIL);
+  await menuClick('rundll32.exe', 'process');
+  const echo = card(page).locator('[data-provider="echotrail"]');
+  const more = echo.locator('.more-body');
+  await expect(echo.locator('.headline-value')).toHaveText('67%');
+  // Folded at first: the card looks as before.
+  await expect(more).toBeHidden();
+  const height = async () => (await card(page).boundingBox())?.height ?? 0;
+  const closed = await height();
+  await echo.getByText('More details').click();
+  await expect(more).toBeVisible();
+  await expect(more.locator('.facts')).toContainText('Runs DLL exports.');
+  await expect(more.locator('.list-label')).toContainText(['Command lines', 'Network']);
+  await expect(more.locator('.list').first().locator('li')).toHaveCount(5);
+  const box = await more.evaluate((el) => ({ client: el.clientHeight, scroll: el.scrollHeight }));
+  expect(box.client).toBeLessThanOrEqual(300);
+  expect(box.scroll).toBeGreaterThan(box.client);
+  expect(await height()).toBeGreaterThan(closed);
+  const open = await card(page).boundingBox();
+  expect((open?.y ?? 0) + (open?.height ?? 0)).toBeLessThanOrEqual(
+    page.viewportSize()?.height ?? 0,
+  );
+  await more.getByText('example.com:443 (tcp)').scrollIntoViewIfNeeded();
+  await expect(more.getByText('example.com:443 (tcp)')).toBeInViewport();
+  await echo.getByText('More details').click();
+  await expect(more).toBeHidden();
+});
+
 test('on, with an EchoTrail key and the library: both answer in one wider card', async ({
   page,
   settings,

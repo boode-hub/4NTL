@@ -51,6 +51,8 @@ export interface Report {
   readonly facts: readonly Fact[];
   /** Ranked lists shown under the details (EchoTrail's process ancestry). */
   readonly lists?: readonly ReportList[];
+  /** The rest of the record, folded away under "More details" (EchoTrail's full record). */
+  readonly more?: { readonly facts: readonly Fact[]; readonly lists: readonly ReportList[] };
   /** A quiet line under the details, e.g. what a bigger plan would add. */
   readonly note?: string;
   /** Links to each source's own page, when a report draws on several. */

@@ -88,7 +88,8 @@ test('installed after 15 November: a 3-day trial, then the unlock offer and no l
   api,
   menuClick,
 }) => {
-  const installed = PAID_FROM + 10 * DAY;
+  // After the build date: an install is never dated before the build it came with.
+  const installed = Math.max(PAID_FROM + 10 * DAY, Date.now()) + DAY;
   await setClock(worker, installed, true);
   await menuClick('185.220.101.4', 'all');
   const card = page.locator('x-4ntl-card .card');

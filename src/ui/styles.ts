@@ -214,6 +214,30 @@ export const CARD_CSS = /* css */ `
 /* …and shown whole (wrapping), so a hash can be read, compared and selected for a lookup. */
 .list.wide .list-name { white-space: normal; overflow-wrap: anywhere; }
 .list.prose .list-name { font-family: inherit; font-size: 12px; font-weight: 400; }
+/* "More details": the rest of a long record, folded away; it scrolls inside, the card grows a little. */
+.more { margin-top: 10px; }
+.more summary {
+  display: inline-flex; align-items: center; gap: 4px; cursor: pointer; list-style: none;
+  font-size: 11.5px; font-weight: 600; color: var(--accent); border-radius: 4px; padding: 1px 2px;
+}
+.more summary::-webkit-details-marker { display: none; }
+.more summary::after { content: '▾'; font-size: 10px; transition: transform 120ms; }
+.more[open] summary::after { transform: rotate(180deg); }
+.more summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.more-body {
+  max-height: 300px; overflow-y: auto; overscroll-behavior: contain; margin-top: 4px;
+  scrollbar-width: thin; scrollbar-color: var(--muted) transparent;
+  margin-right: -6px; padding-right: 6px;
+  /* A soft shadow at an edge while there's more to scroll that way. */
+  --edge: color-mix(in srgb, var(--fg) 22%, transparent);
+  background:
+    linear-gradient(var(--bg) 30%, transparent) top / 100% 24px no-repeat local,
+    linear-gradient(transparent, var(--bg) 70%) bottom / 100% 24px no-repeat local,
+    radial-gradient(farthest-side at 50% 0, var(--edge), transparent) top / 100% 8px no-repeat scroll,
+    radial-gradient(farthest-side at 50% 100%, var(--edge), transparent) bottom / 100% 8px no-repeat scroll;
+}
+.more-body:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.card.inline .more-body { max-height: none; overflow: visible; }
 .report-note { margin: 8px 0 0; font-size: 11.5px; color: var(--muted); }
 .card.inline.wide { min-width: 460px; }
 

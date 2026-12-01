@@ -18,8 +18,10 @@ const NAME = 'EchoTrail';
 const API = 'https://api.echotrail.io/v1';
 const SITE = 'https://echotrail.io/insights';
 const SUPPORTED: ReadonlySet<IndicatorType> = new Set(['process']);
-/** Rows shown per ancestry list (the API sends up to 10). */
+/** Rows shown per list (the API sends up to 10): enough to read at a glance. */
 const LIST_ROWS = 5;
+/** Hashes are long (a line or two each): fewer, so the card stays short. */
+const HASH_ROWS = 3;
 export const TEAM_KEY_NOTE =
   'Top grandparents, parents and children come with an EchoTrail Team key.';
 
@@ -53,11 +55,19 @@ interface Row {
 
 /** `{ top: [{ name | path, count, percentage }] }` → rows (untrusted: every field checked). */
 function rows(value: unknown): Row[] {
-  const top = obj(value).top;
+  // `{ top: [...] }` as documented; a bare list is read the same way.
+  const top = Array.isArray(value) ? value : obj(value).top;
   if (!Array.isArray(top)) return [];
   return top.flatMap((raw) => {
     const row = obj(raw);
-    const name = (str(row.name) || str(row.path) || str(row.sha256)).slice(0, 260);
+    const name = (
+      str(row.name) ||
+      str(row.path) ||
+      str(row.sha256) ||
+      str(row.hash) ||
+      str(row.sha1) ||
+      str(row.md5)
+    ).slice(0, 260);
     // Hashes seen only in EchoTrail's lab have no count; their runs are under behavior.
     const count = num(row.count) ?? num(obj(row.behavior).executions);
     return name ? [{ name, count, percentage: num(row.percentage) }] : [];
@@ -65,9 +75,14 @@ function rows(value: unknown): Row[] {
 }
 
 /** One ranked list: the share when EchoTrail gives one, else how often it was seen. */
-function list(label: string, value: unknown, wide = false): ReportList | undefined {
+function list(
+  label: string,
+  value: unknown,
+  wide = false,
+  max = LIST_ROWS,
+): ReportList | undefined {
   const items = rows(value)
-    .slice(0, LIST_ROWS)
+    .slice(0, max)
     .map((row) => ({
       name: row.name,
       detail:
@@ -79,6 +94,89 @@ function list(label: string, value: unknown, wide = false): ReportList | undefin
     }));
   if (items.length === 0) return undefined;
   return wide ? { label, items, wide } : { label, items };
+}
+
+/** First non-empty text among a row's fields, joined: `pattern`, or `method host path`… */
+function text(row: Record<string, unknown>, fields: readonly string[]): string {
+  return fields
+    .map((field) => {
+      const value = row[field];
+      return typeof value === 'number' ? String(value) : str(value);
+    })
+    .filter(Boolean)
+    .join(' ');
+}
+
+/** `dst:port (proto)`, or whatever part of it EchoTrail has. */
+function destination(row: Record<string, unknown>): string {
+  const host = str(row.dst) || str(row.ip);
+  const port = num(row.port);
+  const proto = str(row.proto);
+  return host ? `${host}${port !== undefined ? `:${port}` : ''}${proto ? ` (${proto})` : ''}` : '';
+}
+
+/** The lab's observation lists, in the order EchoTrail's site shows them. */
+const LAB_LISTS: readonly [string, string, (row: Record<string, unknown>) => string][] = [
+  ['Command lines', 'command_lines', (row) => text(row, ['pattern']) || text(row, ['example'])],
+  ['Network', 'network', destination],
+  ['DNS queries', 'dns', (row) => text(row, ['query'])],
+  ['HTTP', 'http', (row) => text(row, ['method', 'host', 'path'])],
+  ['TLS', 'tls', (row) => text(row, ['sni']) || text(row, ['cert_subject'])],
+  ['DLLs loaded', 'dll_loads', (row) => text(row, ['pattern'])],
+  ['Driver loads', 'driver_loads', (row) => text(row, ['pattern']) || text(row, ['name'])],
+  ['Autoruns', 'autoruns', (row) => text(row, ['kind', 'name', 'location'])],
+  ['Registry writes', 'registry_writes', (row) => text(row, ['pattern'])],
+  ['File writes', 'file_writes', (row) => text(row, ['pattern'])],
+  ['Named pipes', 'pipes', (row) => text(row, ['pattern'])],
+  ['WMI', 'wmi', (row) => text(row, ['operation', 'name']) || text(row, ['query'])],
+  ['Process access', 'process_access', (row) => text(row, ['target', 'granted_access'])],
+  ['Remote threads', 'remote_threads', (row) => text(row, ['target']) || text(row, ['pattern'])],
+  ['Raw disk access', 'raw_access', (row) => text(row, ['target']) || text(row, ['pattern'])],
+  ['Tampering', 'tampering', (row) => text(row, ['pattern']) || text(row, ['target'])],
+  ['PowerShell', 'powershell', (row) => text(row, ['path']) || text(row, ['excerpt'])],
+  ['Security events', 'security_events', (row) => text(row, ['event_id', 'channel'])],
+];
+
+/** One lab list, top rows by count (`[{ …, count }]`; every field checked). */
+function labList(
+  label: string,
+  value: unknown,
+  nameOf: (row: Record<string, unknown>) => string,
+): ReportList | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const items = value.flatMap((raw) => {
+    const row = obj(raw);
+    const name = nameOf(row).slice(0, 300);
+    const count = num(row.count);
+    return name ? [{ name, detail: count !== undefined ? `${formatNumber(count)}×` : '' }] : [];
+  });
+  return items.length > 0 ? { label, items: items.slice(0, LIST_ROWS), wide: true } : undefined;
+}
+
+/** Everything else in the full record, folded away under "More details". */
+function more(data: Record<string, unknown>): Report['more'] {
+  const intel = obj(data.intel);
+  const names = (value: unknown) =>
+    Array.isArray(value) ? value.map(str).filter(Boolean).slice(0, 10).join(', ') : '';
+  const persistence = obj(obj(data.lab).persistence);
+  const hashes = rows(data.hashes);
+  const lists = [
+    hashes.length > HASH_ROWS
+      ? list('More hashes', { top: hashes.slice(HASH_ROWS, LIST_ROWS) }, true)
+      : undefined,
+    ...LAB_LISTS.map(([label, key, nameOf]) => labList(label, data[key], nameOf)),
+  ].filter((item): item is ReportList => item !== undefined);
+  const extra = facts(
+    ['Normal behavior', str(intel.normal_behavior) || undefined],
+    ['Suspicious signs', str(intel.suspicious_indicators) || undefined],
+    ['Abuse', str(intel.abuse_patterns) || undefined],
+    ['Detection', str(intel.detection_guidance) || undefined],
+    ['False positives', str(intel.false_positive_notes) || undefined],
+    ['MITRE ATT&CK', names(intel.mitre_techniques) || undefined],
+    ['Related', names(obj(data.classification).related_processes) || undefined],
+    ['Persistence', persistence.present === true ? names(persistence.kinds) || 'Yes' : undefined],
+  );
+  return extra.length > 0 || lists.length > 0 ? { facts: extra, lists } : undefined;
 }
 
 /** Both answer shapes: the free summary and the Team-and-up full record. */
@@ -107,9 +205,11 @@ export function toReport(indicator: Indicator, body: unknown): Report {
         list('Top parents', data.parents),
         list('Top children', data.children),
         list('Top paths', data.paths, true),
-        list('Top hashes (SHA-256)', data.hashes, true),
+        list('Top hashes (SHA-256)', data.hashes, true, HASH_ROWS),
       ].filter((item): item is ReportList => item !== undefined)
     : [];
+
+  const extra = full ? more(data) : undefined;
 
   return {
     verdict,
@@ -147,6 +247,7 @@ export function toReport(indicator: Indicator, body: unknown): Report {
       ['About', str(data.description) || undefined],
     ),
     ...(lists.length > 0 ? { lists } : {}),
+    ...(extra ? { more: extra } : {}),
     ...(full ? {} : { note: TEAM_KEY_NOTE }),
     reportUrl: reportUrl(indicator),
   };

@@ -4,6 +4,27 @@ All notable changes are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- EchoTrail's top hashes show the top 3 (each hash takes a line or two), so
+  the card stays short enough to read at a glance; the other lists keep 5.
+
+### Added
+
+- **More details** under EchoTrail's full record (Team key): one click opens
+  the rest, scrolling inside the card: EchoTrail's analyst notes (normal
+  behavior, suspicious signs, abuse, detection, false positives, MITRE ATT&CK,
+  related processes, persistence), hashes 4–5, and the top 5 of each lab list
+  (command lines, network, DNS, HTTP, TLS, DLLs, drivers, autoruns, registry
+  and file writes, pipes, WMI, process access, PowerShell, security events…).
+  Copy details includes all of it.
+
+### Fixed
+
+- A store e2e test that depended on today's date.
+
 ## [0.15.0] - 2026-11-24
 
 ### Added
