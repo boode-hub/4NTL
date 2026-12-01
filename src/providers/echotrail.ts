@@ -9,7 +9,7 @@
 import { formatNumber } from '../core/format';
 import type { Indicator, IndicatorType } from '../core/indicator';
 import { LookupError } from '../core/errors';
-import type { Report, ReportList, Verdict } from '../core/result';
+import type { Fact, Report, ReportList, Verdict } from '../core/result';
 import { failForStatus, getJson } from './http';
 import { facts, num, obj, str } from './json';
 import type { KeyCheckContext, Provider, ProviderContext } from './types';
@@ -49,49 +49,47 @@ export function percent(value: number): string {
 
 interface Row {
   readonly name: string;
+  /** Which field held the name: 'md5' for an MD5-only hash row, and so on. */
+  readonly key: string;
   readonly count: number | undefined;
   readonly percentage: number | undefined;
 }
 
+/** Where a row keeps its value: a hash row may also carry a file name or path. */
+const NAME_KEYS = ['name', 'path'] as const;
+const HASH_KEYS = ['sha256', 'hash', 'sha1', 'md5'] as const;
+/** Shown beside a hash that isn't SHA-256 (EchoTrail sometimes only has an MD5). */
+const HASH_TYPES: Readonly<Record<string, string>> = { md5: 'MD5', sha1: 'SHA-1' };
+
 /** `{ top: [{ name | path, count, percentage }] }` → rows (untrusted: every field checked). */
-function rows(value: unknown): Row[] {
+function rows(value: unknown, keys: readonly string[] = NAME_KEYS): Row[] {
   // `{ top: [...] }` as documented; a bare list is read the same way.
   const top = Array.isArray(value) ? value : obj(value).top;
   if (!Array.isArray(top)) return [];
   return top.flatMap((raw) => {
     const row = obj(raw);
-    const name = (
-      str(row.name) ||
-      str(row.path) ||
-      str(row.sha256) ||
-      str(row.hash) ||
-      str(row.sha1) ||
-      str(row.md5)
-    ).slice(0, 260);
+    const key = keys.find((field) => str(row[field])) ?? '';
+    const name = key ? str(row[key]).slice(0, 260) : '';
     // Hashes seen only in EchoTrail's lab have no count; their runs are under behavior.
     const count = num(row.count) ?? num(obj(row.behavior).executions);
-    return name ? [{ name, count, percentage: num(row.percentage) }] : [];
+    return name ? [{ name, key, count, percentage: num(row.percentage) }] : [];
   });
 }
 
 /** One ranked list: the share when EchoTrail gives one, else how often it was seen. */
-function list(
-  label: string,
-  value: unknown,
-  wide = false,
-  max = LIST_ROWS,
-): ReportList | undefined {
-  const items = rows(value)
-    .slice(0, max)
-    .map((row) => ({
-      name: row.name,
-      detail:
-        row.percentage !== undefined
-          ? percent(row.percentage)
-          : row.count !== undefined
-            ? `${formatNumber(row.count)}×`
-            : '',
-    }));
+function list(label: string, parsed: readonly Row[], wide = false): ReportList | undefined {
+  const items = parsed.slice(0, LIST_ROWS).map((row) => ({
+    name: row.name,
+    detail:
+      row.percentage !== undefined
+        ? // Seen, but rounded to 0 by EchoTrail: rare, never "0%".
+          row.percentage === 0 && (row.count ?? 0) > 0
+          ? '<0.1%'
+          : percent(row.percentage)
+        : row.count !== undefined
+          ? `${formatNumber(row.count)}×`
+          : (HASH_TYPES[row.key] ?? ''),
+  }));
   if (items.length === 0) return undefined;
   return wide ? { label, items, wide } : { label, items };
 }
@@ -153,20 +151,27 @@ function labList(
   return items.length > 0 ? { label, items: items.slice(0, LIST_ROWS), wide: true } : undefined;
 }
 
+/** Like facts(), but for the folded part: EchoTrail's notes run to ~1,700 characters. */
+function notes(...pairs: readonly (readonly [string, string | undefined])[]): Fact[] {
+  return pairs.flatMap(([label, value]) =>
+    value ? [{ label, value: value.length > 2000 ? `${value.slice(0, 1999)}…` : value }] : [],
+  );
+}
+
 /** Everything else in the full record, folded away under "More details". */
 function more(data: Record<string, unknown>): Report['more'] {
   const intel = obj(data.intel);
   const names = (value: unknown) =>
     Array.isArray(value) ? value.map(str).filter(Boolean).slice(0, 10).join(', ') : '';
   const persistence = obj(obj(data.lab).persistence);
-  const hashes = rows(data.hashes);
+  const hashes = rows(data.hashes, HASH_KEYS);
   const lists = [
     hashes.length > HASH_ROWS
-      ? list('More hashes', { top: hashes.slice(HASH_ROWS, LIST_ROWS) }, true)
+      ? list('More hashes', hashes.slice(HASH_ROWS, LIST_ROWS), true)
       : undefined,
     ...LAB_LISTS.map(([label, key, nameOf]) => labList(label, data[key], nameOf)),
   ].filter((item): item is ReportList => item !== undefined);
-  const extra = facts(
+  const extra = notes(
     ['Normal behavior', str(intel.normal_behavior) || undefined],
     ['Suspicious signs', str(intel.suspicious_indicators) || undefined],
     ['Abuse', str(intel.abuse_patterns) || undefined],
@@ -201,11 +206,11 @@ export function toReport(indicator: Indicator, body: unknown): Report {
   const verdict: Verdict = risk === 'high' || risk === 'critical' ? 'suspicious' : 'unknown';
   const lists = full
     ? [
-        list('Top grandparents', data.grandparents),
-        list('Top parents', data.parents),
-        list('Top children', data.children),
-        list('Top paths', data.paths, true),
-        list('Top hashes (SHA-256)', data.hashes, true, HASH_ROWS),
+        list('Top grandparents', rows(data.grandparents)),
+        list('Top parents', rows(data.parents)),
+        list('Top children', rows(data.children)),
+        list('Top paths', rows(data.paths), true),
+        list('Top hashes', rows(data.hashes, HASH_KEYS).slice(0, HASH_ROWS), true),
       ].filter((item): item is ReportList => item !== undefined)
     : [];
 

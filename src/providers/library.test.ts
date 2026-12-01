@@ -11,6 +11,10 @@ const MS: WinbindexSummary = {
   latestVersion: '10.0.26100.1742',
   description: 'Local Security Authority Process',
   signed: true,
+  latest: [
+    { sha256: 'a'.repeat(64), version: '10.0.28000.3365', arch: 'x64' },
+    { sha256: 'b'.repeat(64), version: '10.0.26100.1742', arch: '' },
+  ],
 };
 const RUNDLL32: LibraryMatch = {
   lolbas: {
@@ -154,6 +158,22 @@ describe('Local library card', () => {
       'Known paths',
       'Programs that can load a fake copy (HijackLibs)',
     ]);
+  });
+
+  it('a Microsoft file lists its newest genuine hashes from Winbindex', () => {
+    const report = toReport('lsass.exe', NONE, MS);
+    expect(
+      report.lists?.find((l) => l.label === 'Latest genuine Microsoft hashes (Winbindex)'),
+    ).toEqual({
+      label: 'Latest genuine Microsoft hashes (Winbindex)',
+      wide: true,
+      items: [
+        { name: 'a'.repeat(64), detail: '10.0.28000.3365 · x64' },
+        { name: 'b'.repeat(64), detail: '10.0.26100.1742' },
+      ],
+    });
+    // Not a Microsoft file: no such list.
+    expect(toReport('putty.exe', NONE, undefined).lists).toBeUndefined();
   });
 
   it('a service named like a JavaScript built-in gets a normal card', () => {

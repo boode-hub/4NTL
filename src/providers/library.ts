@@ -157,6 +157,14 @@ export function toReport(
       items: executables.slice(0, ROWS).map((e) => ({ name: e.path, detail: e.type })),
     },
     {
+      label: 'Latest genuine Microsoft hashes (Winbindex)',
+      wide: true,
+      items: (ms?.latest ?? []).map((build) => ({
+        name: build.sha256,
+        detail: [build.version, build.arch].filter(Boolean).join(' · '),
+      })),
+    },
+    {
       label: 'Known bad driver hashes (LOLDrivers)',
       wide: true,
       items: driverHashes.slice(0, ROWS).map((hash) => ({

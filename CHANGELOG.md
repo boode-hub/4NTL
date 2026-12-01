@@ -20,9 +20,23 @@ All notable changes are recorded here. The format follows
   (command lines, network, DNS, HTTP, TLS, DLLs, drivers, autoruns, registry
   and file writes, pipes, WMI, process access, PowerShell, security events…).
   Copy details includes all of it.
+- **Latest genuine Microsoft hashes** in the local library part of the card:
+  for a Windows file, the SHA-256 of its 3 newest genuine builds from
+  Winbindex (64-bit first), with version and architecture, to compare a
+  suspicious file against. Free, no key; Microsoft files only.
 
 ### Fixed
 
+- **EchoTrail hashes went missing or looked incomplete.** Checked against real
+  answers: EchoTrail's API sends only 0–2 hashes per process (its website shows
+  more), often with no count, and for some processes (svchost.exe) only an MD5.
+  4NTL read SHA-256 only, so those showed nothing. Every hash EchoTrail sends
+  is now shown, an MD5 is marked "MD5", and a hash row that also names a file
+  or path shows the hash. The list is now "Top hashes"; for the rest, Full
+  report has EchoTrail's own page.
+- A rare value EchoTrail rounds to 0% (with runs) shows as <0.1%, never 0%.
+- More details keeps EchoTrail's notes whole instead of cutting them at 160
+  characters.
 - A store e2e test that depended on today's date.
 
 ## [0.15.0] - 2026-11-24

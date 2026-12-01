@@ -181,7 +181,21 @@ export interface WinbindexSummary {
   readonly description: string;
   /** Every known build is signed. */
   readonly signed: boolean;
+  /** The newest genuine builds' SHA-256 (64-bit first), newest first: at most 3. */
+  readonly latest: readonly WinbindexBuild[];
 }
+
+export interface WinbindexBuild {
+  readonly sha256: string;
+  /** "10.0.26100.1742", or '' when Winbindex has none. */
+  readonly version: string;
+  /** "x64", "x86", "ARM64", or '' for anything else. */
+  readonly arch: string;
+}
+
+/** PE machine types Winbindex records. */
+const ARCH: Readonly<Record<number, string>> = { 34404: 'x64', 332: 'x86', 43620: 'ARM64' };
+const LATEST_BUILDS = 3;
 
 /** Compares "10.0.26100.1742 (WinBuild…)" style versions numerically. */
 function versionParts(version: string): number[] {
@@ -198,6 +212,20 @@ function newer(a: string, b: string): boolean {
   return false;
 }
 
+/** Newest first, 64-bit builds before the rest, each hash once. */
+function newestBuilds(all: readonly WinbindexBuild[]): WinbindexBuild[] {
+  const byVersion = [...all].sort((a, b) =>
+    newer(a.version, b.version) ? -1 : newer(b.version, a.version) ? 1 : 0,
+  );
+  const seen = new Set<string>();
+  return [
+    ...byVersion.filter((b) => b.arch === 'x64'),
+    ...byVersion.filter((b) => b.arch !== 'x64'),
+  ]
+    .filter((b) => !seen.has(b.sha256) && seen.add(b.sha256))
+    .slice(0, LATEST_BUILDS);
+}
+
 /** Winbindex's per-file index (sha256 → { fileInfo, windowsVersions }) → a summary. */
 export function summarizeWinbindex(raw: unknown): WinbindexSummary | undefined {
   const files = Object.values(obj(raw)).slice(0, 5000);
@@ -205,12 +233,19 @@ export function summarizeWinbindex(raw: unknown): WinbindexSummary | undefined {
   let latestVersion = '';
   let description = '';
   let signed = true;
+  const all: WinbindexBuild[] = [];
   for (const file of files) {
     const info = obj(obj(file).fileInfo);
     if (!/^[0-9a-f]{64}$/i.test(str(info.sha256))) continue;
     builds++;
     if (str(info.signingStatus) !== 'Signed') signed = false;
     const version = str(info.version);
+    const machine = info.machineType;
+    all.push({
+      sha256: str(info.sha256).toLowerCase(),
+      version: version.replace(/\s*\(.*\)$/, ''),
+      arch: typeof machine === 'number' ? (own(ARCH, String(machine)) ?? '') : '',
+    });
     if (version && (!latestVersion || newer(version, latestVersion))) {
       latestVersion = version;
       description = text(info.description, 160) || description;
@@ -222,6 +257,7 @@ export function summarizeWinbindex(raw: unknown): WinbindexSummary | undefined {
     latestVersion: latestVersion.replace(/\s*\(.*\)$/, ''),
     description,
     signed,
+    latest: newestBuilds(all),
   };
 }
 

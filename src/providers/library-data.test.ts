@@ -143,8 +143,50 @@ describe('local library data', () => {
       latestVersion: '10.0.26100.1742',
       description: 'Local Security Authority Process',
       signed: true,
+      latest: [
+        { sha256: 'b'.repeat(64), version: '10.0.26100.1742', arch: '' },
+        { sha256: 'c'.repeat(64), version: '10.0.19041.1', arch: '' },
+        { sha256: 'a'.repeat(64), version: '10.0.15063.1418', arch: '' },
+      ],
     });
     expect(summarizeWinbindex({ a: file('a', '1.0', false) })?.signed).toBe(false);
+  });
+
+  // As Winbindex publishes it (svchost.exe: 85 builds, x86 = 332 and x64 = 34404).
+  it('Winbindex: the 3 newest genuine hashes, 64-bit first, each once', () => {
+    const build = (sha: string, version: string, machineType: unknown) => ({
+      fileInfo: {
+        description: 'Host Process for Windows Services',
+        machineType,
+        md5: '15556928cb0e9f74f4036411d8cc111e',
+        sha256: sha.toUpperCase().repeat(32),
+        signingStatus: 'Signed',
+        version: `${version} (WinBuild.160101.0800)`,
+      },
+      windowsVersions: {},
+    });
+    const latest = summarizeWinbindex({
+      a: build('a1', '10.0.28000.3365', 332), // newest, but 32-bit
+      b: build('b2', '10.0.28000.3365', 34404),
+      c: build('c3', '10.0.26100.1742', 34404),
+      d: build('d4', '10.0.9200.1', 34404),
+      e: build('e5', '10.0.27000.1', 43620),
+      dup: build('b2', '10.0.28000.3365', 34404),
+      junk: { fileInfo: { sha256: 'not a hash', version: '99.0' } },
+    })?.latest;
+    expect(latest).toEqual([
+      { sha256: 'b2'.repeat(32), version: '10.0.28000.3365', arch: 'x64' },
+      { sha256: 'c3'.repeat(32), version: '10.0.26100.1742', arch: 'x64' },
+      { sha256: 'd4'.repeat(32), version: '10.0.9200.1', arch: 'x64' },
+    ]);
+    // Fewer than 3 64-bit builds: the rest fill in, newest first; an unknown machine type has no label.
+    expect(
+      summarizeWinbindex({
+        a: build('a1', '6.1.7601.1', 332),
+        b: build('b2', '6.1.7600.1', 'x'),
+        c: build('c3', '6.0.1', 34404),
+      })?.latest.map((b) => `${b.version} ${b.arch}`),
+    ).toEqual(['6.0.1 x64', '6.1.7601.1 x86', '6.1.7600.1 ']);
     expect(summarizeWinbindex({})).toBeUndefined();
     expect(summarizeWinbindex('junk')).toBeUndefined();
   });

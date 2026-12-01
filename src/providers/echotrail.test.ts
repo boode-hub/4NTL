@@ -141,7 +141,7 @@ describe('EchoTrail', () => {
         ],
       },
       {
-        label: 'Top hashes (SHA-256)',
+        label: 'Top hashes',
         wide: true,
         items: [
           { name: 'a'.repeat(64), detail: '66%' },
@@ -168,7 +168,7 @@ describe('EchoTrail', () => {
     const rowsOf = (label: string) => report.lists?.find((l) => l.label === label)?.items.length;
     expect(rowsOf('Top parents')).toBe(5);
     expect(rowsOf('Top paths')).toBe(5);
-    expect(rowsOf('Top hashes (SHA-256)')).toBe(3);
+    expect(rowsOf('Top hashes')).toBe(3);
   });
 
   it('full record: the rest folds away under More details, top 5 of each', () => {
@@ -192,7 +192,7 @@ describe('EchoTrail', () => {
       dns: 'not a list',
     });
     // The card itself keeps its short form.
-    expect(report.lists?.find((l) => l.label === 'Top hashes (SHA-256)')?.items).toHaveLength(3);
+    expect(report.lists?.find((l) => l.label === 'Top hashes')?.items).toHaveLength(3);
     expect(report.facts.map((f) => f.label)).not.toContain('Normal behavior');
     expect(report.more?.facts).toEqual([
       { label: 'Normal behavior', value: 'Started by the user.' },
@@ -221,9 +221,95 @@ describe('EchoTrail', () => {
         { sha256: 'd'.repeat(64), count: 6 },
       ],
     });
-    expect(
-      report.lists?.find((l) => l.label === 'Top hashes (SHA-256)')?.items.map((i) => i.name),
-    ).toEqual(['a'.repeat(64), 'b'.repeat(40), 'c'.repeat(32)]);
+    expect(report.lists?.find((l) => l.label === 'Top hashes')?.items.map((i) => i.name)).toEqual([
+      'a'.repeat(64),
+      'b'.repeat(40),
+      'c'.repeat(32),
+    ]);
+  });
+
+  // Shapes taken from real EchoTrail answers (values made up): most processes get
+  // 0–2 hash rows, many attributed by hashlookup with no count, some MD5 only.
+  describe('hashes as EchoTrail really sends them', () => {
+    const hashesOf = (hashes: unknown) =>
+      toReport(PUTTY, { ...FULL, hashes }).lists?.find((l) => l.label === 'Top hashes')?.items;
+    const LAB_ROW = {
+      sha256: 'a'.repeat(64),
+      count: null,
+      percentage: null,
+      windows_build: 'Windows 11 Enterprise Evaluation 24H2 26100.9445',
+      observed_at: '2026-09-11T16:16:57.549950+00:00',
+      lab_count: 296,
+      behavior: { executions: 296, hosts: 1, paths: ['C:/x'], first_seen: null },
+    };
+
+    it('a lab row (no count of its own) shows its lab runs', () => {
+      expect(hashesOf({ top: [LAB_ROW] })).toEqual([{ name: 'a'.repeat(64), detail: '296×' }]);
+    });
+
+    it('a hashlookup row with no count shows the hash alone', () => {
+      expect(hashesOf({ top: [{ sha256: 'b'.repeat(64), attributed_by: 'hashlookup' }] })).toEqual([
+        { name: 'b'.repeat(64), detail: '' },
+      ]);
+    });
+
+    it('an MD5-only row (svchost.exe) shows the MD5, marked as such', () => {
+      expect(
+        hashesOf({
+          top: [{ md5: 'c'.repeat(32), attributed_by: 'hashlookup', product: 'Windows 10' }],
+        }),
+      ).toEqual([{ name: 'c'.repeat(32), detail: 'MD5' }]);
+    });
+
+    it('a row with a file name or path still shows its hash, not the name', () => {
+      expect(
+        hashesOf({
+          top: [{ name: 'svchost.exe', path: 'C:/x', sha256: 'd'.repeat(64), count: 4 }],
+        }),
+      ).toEqual([{ name: 'd'.repeat(64), detail: '4×' }]);
+    });
+
+    it('mixed rows keep their order; rows with no hash are skipped', () => {
+      expect(
+        hashesOf({
+          top: [LAB_ROW, { attributed_by: 'hashlookup' }, { md5: 'e'.repeat(32) }, null, 7],
+        })?.map((i) => i.detail),
+      ).toEqual(['296×', 'MD5']);
+    });
+
+    it.each([[{ top: [] }], [undefined], [null], ['x'], [{ top: 'x' }], [{}]])(
+      'no usable hashes (%j): no hash list at all',
+      (hashes) => {
+        expect(hashesOf(hashes)).toBeUndefined();
+      },
+    );
+
+    it('More hashes keeps the MD5 marker for rows 4–5', () => {
+      const report = toReport(PUTTY, {
+        ...FULL,
+        hashes: { top: [LAB_ROW, LAB_ROW, LAB_ROW, { md5: 'f'.repeat(32) }, LAB_ROW] },
+      });
+      expect(report.more?.lists.find((l) => l.label === 'More hashes')?.items).toEqual([
+        { name: 'f'.repeat(32), detail: 'MD5' },
+        { name: 'a'.repeat(64), detail: '296×' },
+      ]);
+    });
+  });
+
+  it('a row EchoTrail rounds to 0% but has runs shows <0.1%, never 0%', () => {
+    const report = toReport(PUTTY, {
+      ...FULL,
+      paths: { top: [{ path: 'C:/Windows/Temp/...', count: 3, percentage: 0 }] },
+    });
+    expect(report.lists?.find((l) => l.label === 'Top paths')?.items).toEqual([
+      { name: 'C:/Windows/Temp/...', detail: '<0.1%' },
+    ]);
+  });
+
+  it('More details keeps EchoTrail’s long notes whole (they run to ~1,700 characters)', () => {
+    const long = 'x'.repeat(1700);
+    const report = toReport(PUTTY, { ...FULL, intel: { normal_behavior: long } });
+    expect(report.more?.facts).toEqual([{ label: 'Normal behavior', value: long }]);
   });
 
   it('full record with nothing more to show: no More details', () => {
