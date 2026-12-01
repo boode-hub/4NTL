@@ -269,6 +269,23 @@ describe('EchoTrail', () => {
       ).toEqual([{ name: 'd'.repeat(64), detail: '4×' }]);
     });
 
+    it('the fixed API (Dec 2026): dataset rows with prevalence come first, then lab and attributed ones', () => {
+      const dataset = [41.2, 0.37, 0].map((percentage, i) => ({
+        sha256: String(i).repeat(64),
+        count: 900 - i,
+        percentage,
+      }));
+      expect(
+        hashesOf({
+          top: [...dataset, LAB_ROW, { md5: 'c'.repeat(32), attributed_by: 'hashlookup' }],
+        }),
+      ).toEqual([
+        { name: '0'.repeat(64), detail: '41%' },
+        { name: '1'.repeat(64), detail: '0.4%' },
+        { name: '2'.repeat(64), detail: '<0.1%' },
+      ]);
+    });
+
     it('mixed rows keep their order; rows with no hash are skipped', () => {
       expect(
         hashesOf({
