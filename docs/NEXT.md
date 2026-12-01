@@ -11,7 +11,7 @@ country flags and a Firefox build. ~530 unit/load tests and 31 e2e tests
 build was smoke-tested in Edge 156; the Firefox build passes `web-ext lint` but
 has not been run in a real Firefox yet (no automated Firefox e2e). Measured:
 first card ~100-170 ms, median lookup ~15-25 ms, no DOM/listener growth over
-100+ lookups. Published to boode-hub/4ntl (public) and BOoDe007/4ntl (private).
+100+ lookups. Published to boode-hub/4NTL (public) and BOoDe007/4NTL (private).
 API mapping is verified against recorded responses; there is no automated live
 check against the real APIs.
 

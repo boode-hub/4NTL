@@ -8,7 +8,7 @@
 Select an IP, domain, URL or file hash, right-click, and see the **VirusTotal** and
 **AbuseIPDB** verdicts right where you are. No more copy → new tab → paste → back.
 
-[![CI](https://github.com/boode-hub/4ntl/actions/workflows/ci.yml/badge.svg)](https://github.com/boode-hub/4ntl/actions/workflows/ci.yml)
+[![CI](https://github.com/boode-hub/4NTL/actions/workflows/ci.yml/badge.svg)](https://github.com/boode-hub/4NTL/actions/workflows/ci.yml)
 ![Chrome · Edge · Brave · Opera · Vivaldi](https://img.shields.io/badge/Chrome%20·%20Edge%20·%20Brave%20·%20Opera%20·%20Vivaldi-123%2B-4285F4)
 ![Firefox](https://img.shields.io/badge/Firefox-140%2B-FF7139)
 ![Manifest V3](https://img.shields.io/badge/Manifest-V3-0f172a)
@@ -112,7 +112,7 @@ Chromium browsers, about a minute:
 <img src="docs/media/install.gif" width="700" alt="Downloading the zip from Releases, opening the extensions page, turning on Developer mode, Load unpacked, and the installed 4NTL extension with its settings page." />
 
 1. Download the latest `4ntl-vX.Y.Z.zip` from
-   [Releases](https://github.com/boode-hub/4ntl/releases/latest) and unzip it into
+   [Releases](https://github.com/boode-hub/4NTL/releases/latest) and unzip it into
    a folder you'll keep.
 2. Open `chrome://extensions` (Edge: `edge://extensions`, Brave: `brave://extensions`,
    Opera: `opera://extensions`, Vivaldi: `vivaldi://extensions`).

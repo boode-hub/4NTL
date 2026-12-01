@@ -26,7 +26,7 @@ const VIEWPORT = { width: 900, height: 560 };
 const GIF_WIDTH = 700;
 /** The release build, for the install walkthrough (shows the real extension name). */
 const releaseBuild = path.join(root, 'dist');
-const RELEASES_URL = 'https://github.com/boode-hub/4ntl/releases/latest';
+const RELEASES_URL = 'https://github.com/boode-hub/4NTL/releases/latest';
 
 const fixture = async (name) =>
   JSON.parse(await readFile(path.join(root, 'tests', 'fixtures', name), 'utf8'));

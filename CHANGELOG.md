@@ -4,6 +4,18 @@ All notable changes are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.16.1] - 2026-12-01
+
+### Fixed
+
+- **Copy card as image** takes the whole card, even when it is taller than the
+  window: the card is scrolled and captured in pieces that are joined into one
+  picture (More details shown in full), so the local library and everything
+  below EchoTrail's details are no longer cut off.
+- EchoTrail's top hashes now come with their prevalence: EchoTrail fixed its
+  API to send the dataset's top SHA-256 hashes with count and percentage, and
+  4NTL shows them as they come.
+
 ## [0.16.0] - 2026-12-01
 
 ### Changed
