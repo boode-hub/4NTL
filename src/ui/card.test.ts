@@ -8,6 +8,7 @@ import type { SavedEntry } from '../core/saved-list';
 import type { Appearance } from '../core/settings';
 import {
   boxInTopWindow,
+  scrollStops,
   HOST_TAG,
   NO_ANSWER,
   isLightColor,
@@ -874,5 +875,20 @@ describe('boxInTopWindow', () => {
       viewportWidth: window.innerWidth,
     });
     element.remove();
+  });
+});
+
+describe('scrollStops', () => {
+  it('a card that fits takes one picture', () => {
+    expect(scrollStops(0, 600)).toEqual([0]);
+  });
+
+  it('a tall card is taken in overlapping steps, the last at the very bottom', () => {
+    // 600 px visible, 12 px edges: 576 px steps.
+    expect(scrollStops(1400, 600)).toEqual([0, 576, 1152, 1400]);
+  });
+
+  it('never repeats the bottom stop', () => {
+    expect(scrollStops(576, 600)).toEqual([0, 576]);
   });
 });

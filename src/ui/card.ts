@@ -105,6 +105,56 @@ export function boxInTopWindow(
   }
 }
 
+/** Rounded corner + border (CSS px): each picture after the first starts below it. */
+const PICTURE_EDGE = 12;
+/** Chrome allows two tab screenshots a second. */
+const PICTURE_GAP_MS = 600;
+
+/**
+ * Where to scroll a card taller than the screen, one picture per stop. Pictures
+ * overlap by twice the edge, so no seam shows a rounded corner.
+ */
+export function scrollStops(maxScroll: number, height: number, edge = PICTURE_EDGE): number[] {
+  const step = Math.max(1, height - 2 * edge);
+  const stops: number[] = [];
+  for (let top = 0; top < maxScroll; top += step) stops.push(top);
+  stops.push(Math.max(0, maxScroll));
+  return stops;
+}
+
+/** Joins the pictures (each `top` CSS px down the card) into one PNG. */
+async function stitch(
+  shots: readonly { readonly top: number; readonly image: Blob }[],
+  cardWidth: number,
+): Promise<Blob> {
+  const bitmaps = await Promise.all(shots.map((shot) => createImageBitmap(shot.image)));
+  try {
+    const first = bitmaps[0];
+    const lastShot = shots.at(-1);
+    const lastBitmap = bitmaps.at(-1);
+    if (!first || !lastShot || !lastBitmap) throw new Error('No picture.');
+    const scale = first.width / cardWidth;
+    const canvas = new OffscreenCanvas(
+      first.width,
+      Math.round(lastShot.top * scale) + lastBitmap.height,
+    );
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('No 2D canvas.');
+    bitmaps.forEach((bitmap, i) => {
+      const skip = i === 0 ? 0 : Math.round(PICTURE_EDGE * scale);
+      const y = Math.round((shots[i]?.top ?? 0) * scale);
+      const rows = bitmap.height - skip;
+      context.drawImage(bitmap, 0, skip, bitmap.width, rows, 0, y + skip, bitmap.width, rows);
+    });
+    return await canvas.convertToBlob({ type: 'image/png' });
+  } finally {
+    for (const bitmap of bitmaps) bitmap.close();
+  }
+}
+
+const nextFrame = () =>
+  new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
 /** The background didn't answer: it's an older copy than this page's script. */
 export const NO_ANSWER = '4ntl:no-answer';
 
@@ -580,13 +630,35 @@ export class ResultCard {
     const { client } = this.#options;
     if (!client.captureCard) return;
     this.#card.querySelector('.note')?.remove(); // not part of the picture
+    const card = this.#card;
     const image = (async () => {
-      // Let the copy menu disappear from the screen first.
-      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      const place = boxInTopWindow(this.#card);
-      if (!place) throw new Error('frame');
-      if (!client.captureCard) throw new Error('No screenshots here.');
-      return client.captureCard(place.rect, place.viewportWidth);
+      // A card taller than the screen scrolls: take it in pieces and join them.
+      const scrolled = card.scrollTop;
+      card.classList.add('capturing'); // "More details" shown whole, no scroll bar
+      try {
+        // Let the copy menu disappear from the screen first.
+        await nextFrame();
+        const stops = scrollStops(card.scrollHeight - card.clientHeight, card.clientHeight);
+        const shots: { top: number; image: Blob }[] = [];
+        let width = 0;
+        for (const [i, stop] of stops.entries()) {
+          if (i > 0) await new Promise((resolve) => setTimeout(resolve, PICTURE_GAP_MS));
+          card.scrollTop = stop;
+          await nextFrame();
+          const place = boxInTopWindow(card);
+          if (!place) throw new Error('frame');
+          if (!client.captureCard) throw new Error('No screenshots here.');
+          width = place.rect.width;
+          shots.push({
+            top: card.scrollTop,
+            image: await client.captureCard(place.rect, place.viewportWidth),
+          });
+        }
+        return shots.length === 1 && shots[0] ? shots[0].image : await stitch(shots, width);
+      } finally {
+        card.classList.remove('capturing');
+        card.scrollTop = scrolled;
+      }
     })();
     const name = `4ntl-${indicator.replace(/[^\w.-]+/g, '_').slice(0, 80)}.png`;
     const save = async () => {

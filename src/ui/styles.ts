@@ -238,6 +238,9 @@ export const CARD_CSS = /* css */ `
 }
 .more-body:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .card.inline .more-body { max-height: none; overflow: visible; }
+/* While "Copy card as image" scrolls through the card: everything shown, the glow scrolls along. */
+.card.capturing { scrollbar-width: none; background-attachment: local; }
+.card.capturing .more-body { max-height: none; overflow: visible; }
 .report-note { margin: 8px 0 0; font-size: 11.5px; color: var(--muted); }
 .card.inline.wide { min-width: 460px; }
 

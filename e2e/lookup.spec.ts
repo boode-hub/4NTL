@@ -247,6 +247,42 @@ test.describe('in-page lookups', () => {
     expect(Math.abs((image?.height ?? 0) - Math.round(box?.height ?? 0))).toBeLessThanOrEqual(1);
   });
 
+  test('a card taller than the window: the picture still holds all of it', async ({
+    page,
+    context,
+    worker,
+  }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: SECURE_URL });
+    await page.setViewportSize({ width: 1280, height: 260 });
+    await page.goto(SECURE_URL);
+    await worker.evaluate(
+      (url) =>
+        (
+          globalThis as unknown as {
+            __4ntl: { simulateMenuClick(u: string, s: string, p: string): Promise<unknown> };
+          }
+        ).__4ntl.simulateMenuClick(url, '185.220.101.4', 'all'),
+      SECURE_URL,
+    );
+    const card = page.locator('x-4ntl-card .card');
+    await expect(card.locator('[data-verdict]')).toHaveCount(2);
+    const size = await card.evaluate((el: HTMLElement) => ({
+      visible: el.clientHeight,
+      full: el.scrollHeight + el.offsetHeight - el.clientHeight,
+    }));
+    expect(size.full).toBeGreaterThan(size.visible + 100); // it really scrolls
+    await card.getByRole('button', { name: 'Copy…' }).click();
+    await card.getByRole('menuitem', { name: 'Copy card as image' }).click();
+    await expect(card.getByRole('button', { name: 'Copied' })).toBeVisible({ timeout: 10_000 });
+    const height = await page.evaluate(async () => {
+      const [item] = await navigator.clipboard.read();
+      if (!item) return 0;
+      return (await createImageBitmap(await item.getType('image/png'))).height;
+    });
+    expect(Math.abs(height - size.full)).toBeLessThanOrEqual(2);
+    await expect(card).toHaveJSProperty('scrollTop', 0); // put back where it was
+  });
+
   test('a card inside a frame: the picture is still the card, not the area around it', async ({
     page,
     context,
