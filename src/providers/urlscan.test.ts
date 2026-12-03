@@ -158,7 +158,7 @@ describe('urlscan.io', () => {
     expect(() => toReport({ page: {} }, NOW)).toThrow(LookupError);
   });
 
-  it('adds a small picture of the page when the screenshot can be read', async () => {
+  it('adds a full-size picture of the page when the screenshot can be read', async () => {
     const drawImage = vi.fn();
     vi.stubGlobal(
       'createImageBitmap',
@@ -192,7 +192,7 @@ describe('urlscan.io', () => {
       url: `https://urlscan.io/screenshots/${UUID}.png`,
       alt: 'Screenshot of the page, taken by urlscan.io',
     });
-    expect(drawImage).toHaveBeenCalledWith(expect.anything(), 0, 0, 640, 512);
+    expect(drawImage).toHaveBeenCalledWith(expect.anything(), 0, 0, 1280, 1024);
     const shot = fetch.mock.calls.find(([url]) => String(url).includes('/screenshots/'));
     expect(shot?.[1]).toMatchObject({ credentials: 'omit' });
   });

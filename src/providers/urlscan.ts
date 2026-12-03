@@ -2,7 +2,7 @@
  * urlscan.io API v1 — https://urlscan.io/docs/api/
  * On demand only (a button in the card): first a search of past scans, which
  * sends nothing new and never visits the site; "Scan now" submits an unlisted
- * scan and waits for it. Each answer carries a small picture of the page.
+ * scan and waits for it. Each answer carries a picture of the page.
  */
 import { base64 } from '../background/screenshot';
 import { LookupError } from '../core/errors';
@@ -22,7 +22,9 @@ const SUPPORTED: ReadonlySet<IndicatorType> = new Set(['domain', 'url']);
 /** A scan takes ~10–30 s: first look after 10 s, then every 3 s, for up to ~70 s. */
 export const POLL = { firstMs: 10_000, everyMs: 3_000, tries: 20 } as const;
 /** The picture in the card: wide enough to read, small enough to cache. */
-const THUMB_WIDTH = 640;
+// Full size (urlscan.io shoots 1280 px wide), so the picture stays sharp when zoomed in.
+// ponytail: ~200-400 KB per picture in the 10 MB session cache; shrink if it fills.
+const MAX_WIDTH = 1600;
 
 const sleep = (ms: number) =>
   new Promise<void>((resolve) => {
@@ -129,7 +131,7 @@ function notScanned(indicator: Indicator): Report {
   };
 }
 
-/** The page's screenshot, shrunk to a small JPEG. Best effort: no picture is not an error. */
+/** The page's screenshot as a sharp JPEG. Best effort: no picture is not an error. */
 async function thumbnail(uuid: string, ctx: ProviderContext): Promise<Report['image']> {
   const url = `${SITE}/screenshots/${uuid}.png`;
   try {
@@ -142,7 +144,7 @@ async function thumbnail(uuid: string, ctx: ProviderContext): Promise<Report['im
     if (!response.ok) return undefined;
     const bitmap = await createImageBitmap(await response.blob());
     try {
-      const scale = Math.min(1, THUMB_WIDTH / bitmap.width);
+      const scale = Math.min(1, MAX_WIDTH / bitmap.width);
       const canvas = new OffscreenCanvas(
         Math.round(bitmap.width * scale),
         Math.round(bitmap.height * scale),
@@ -150,7 +152,7 @@ async function thumbnail(uuid: string, ctx: ProviderContext): Promise<Report['im
       const context = canvas.getContext('2d');
       if (!context) return undefined;
       context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-      const jpeg = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.8 });
+      const jpeg = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.92 });
       const src = `data:image/jpeg;base64,${base64(new Uint8Array(await jpeg.arrayBuffer()))}`;
       return { src, url, alt: 'Screenshot of the page, taken by urlscan.io' };
     } finally {

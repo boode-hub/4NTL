@@ -6,6 +6,11 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The urlscan.io picture in the card is sharp when you zoom in: it is kept at
+  full size instead of shrunk to 640 px.
+
 ## [0.17.0] - 2026-12-03
 
 ### Added
