@@ -6,6 +6,8 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-03
+
 ### Added
 
 - **urlscan.io, on request.** With a urlscan.io key (Settings → API keys, then
