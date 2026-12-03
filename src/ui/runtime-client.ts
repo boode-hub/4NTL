@@ -38,8 +38,14 @@ function lostContact(): LookupOutcome {
 }
 
 export const runtimeClient: CardClient = {
-  async lookup(provider, indicator, force) {
-    const message: BackgroundMessage = { type: '4ntl:lookup', provider, indicator, force };
+  async lookup(provider, indicator, force, scan) {
+    const message: BackgroundMessage = {
+      type: '4ntl:lookup',
+      provider,
+      indicator,
+      force,
+      ...(scan ? { scan } : {}),
+    };
     try {
       const response: unknown = await chrome.runtime.sendMessage(message);
       return isOutcome(response) ? response : lostContact();

@@ -12,6 +12,8 @@ import type { Appearance } from './settings';
 export interface ProviderInfo {
   readonly id: ProviderId;
   readonly name: string;
+  /** Only looked up when the user presses its button in the card. */
+  readonly onDemand?: boolean;
 }
 
 export interface Choice {
@@ -97,6 +99,8 @@ export type BackgroundMessage =
       readonly indicator: Indicator;
       /** Bypass the cache (the "Retry" button). */
       readonly force: boolean;
+      /** "Scan now" (urlscan.io): a new scan, not a search of past ones. */
+      readonly scan?: boolean;
     }
   /** The user typed this into the card: what should it show? Answered with a CardView. */
   | { readonly type: '4ntl:resolve'; readonly text: string }
@@ -156,7 +160,8 @@ export function isBackgroundMessage(value: unknown): value is BackgroundMessage 
       return (
         isProviderId(value.provider) &&
         isIndicator(value.indicator) &&
-        typeof value.force === 'boolean'
+        typeof value.force === 'boolean' &&
+        (value.scan === undefined || typeof value.scan === 'boolean')
       );
     case '4ntl:resolve':
       return typeof value.text === 'string' && value.text.length <= MAX_SELECTION_LENGTH;

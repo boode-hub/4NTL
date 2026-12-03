@@ -62,6 +62,16 @@ describe('checkLink', () => {
     expect(d.value.present).toHaveBeenCalledWith(view, TARGET);
   });
 
+  it('without a urlscan.io key, the link card has no urlscan.io button', async () => {
+    const check = { target: TARGET, linkUrl: 'https://evil.com/a', pageUrl: PAGE };
+    const ids = (view: unknown) =>
+      (view as { providers: { id: string }[] }).providers.map((provider) => provider.id);
+    expect(ids(await checkLink(check, deps().value))).toContain('urlscan');
+    expect(ids(await checkLink({ ...check, skip: ['urlscan'] }, deps().value))).not.toContain(
+      'urlscan',
+    );
+  });
+
   it('asks the page what a fake link or button leads to', async () => {
     const d = deps(['https://evil.com/from-handler']);
     const view = await checkLink({ target: TARGET, linkUrl: `${PAGE}#`, pageUrl: PAGE }, d.value);

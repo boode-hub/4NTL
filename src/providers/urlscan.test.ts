@@ -1,0 +1,211 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fakeFetch, jsonResponse, NOW, providerContext } from '../../tests/helpers';
+import type { Indicator } from '../core/indicator';
+import { LookupError } from '../core/errors';
+import { POLL, searchQuery, toReport, urlscan, verdictFor } from './urlscan';
+
+const UUID = '0b2c6e57-1111-4c4e-9f0a-2d3c4b5a6f70';
+const URL_IOC: Indicator = { type: 'url', value: 'https://evil.example/login?a="b"' };
+const DOMAIN: Indicator = { type: 'domain', value: 'evil.example' };
+
+/** A trimmed result in the shape urlscan.io sends (made-up values). */
+const RESULT = {
+  task: { uuid: UUID, time: new Date(NOW - 2 * 86_400_000).toISOString(), url: URL_IOC.value },
+  page: {
+    url: 'https://evil.example/signin',
+    domain: 'evil.example',
+    ip: '203.0.113.7',
+    country: 'NL',
+    asn: 'AS64500',
+    asnname: 'EXAMPLE-NET',
+    server: 'nginx',
+    status: '200',
+    title: 'Sign in',
+  },
+  verdicts: {
+    overall: {
+      score: 100,
+      malicious: true,
+      brands: [{ name: 'Microsoft' }],
+      categories: ['phishing'],
+    },
+  },
+};
+
+const noWait = () => Promise.resolve();
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('urlscan.io', () => {
+  it('is on demand: never part of an ordinary lookup, and its site is asked for with its key', () => {
+    expect(urlscan.onDemand).toBe(true);
+    expect(urlscan.hosts).toEqual(['https://urlscan.io/*']);
+    expect([...urlscan.supports]).toEqual(['domain', 'url']);
+  });
+
+  it('searches past scans of the exact address, quotes escaped', () => {
+    expect(searchQuery(URL_IOC)).toBe(
+      'task.url:"https://evil.example/login?a=\\"b\\"" OR page.url:"https://evil.example/login?a=\\"b\\""',
+    );
+    expect(searchQuery(DOMAIN)).toBe('page.domain:"evil.example" OR task.domain:"evil.example"');
+  });
+
+  it('a past scan: search, then its result; nothing is submitted', async () => {
+    const fetch = fakeFetch((url) =>
+      url.includes('/search/')
+        ? jsonResponse(200, { results: [{ task: { uuid: UUID } }], total: 1 })
+        : url.includes('/result/')
+          ? jsonResponse(200, RESULT)
+          : new Response(null, { status: 404 }),
+    );
+    const report = await urlscan.lookup(DOMAIN, providerContext(fetch, { apiKey: 'k' }));
+    const urls = fetch.mock.calls.map(([url]) => String(url));
+    expect(urls[0]).toContain('https://urlscan.io/api/v1/search/?q=');
+    expect(urls[0]).toContain('&size=1');
+    expect(urls[1]).toBe(`https://urlscan.io/api/v1/result/${UUID}/`);
+    const inits = fetch.mock.calls.map((call) => (call as [string, RequestInit])[1]);
+    expect(inits.some((init) => init.method === 'POST')).toBe(false);
+    expect((inits[0]?.headers as Record<string, string>)['API-Key']).toBe('k');
+    expect(report).toMatchObject({
+      verdict: 'malicious',
+      headline: 'Malicious',
+      caption: 'scanned 2 days ago',
+      tags: ['Targets Microsoft', 'phishing'],
+      action: 'Scan again',
+      reportUrl: `https://urlscan.io/result/${UUID}/`,
+    });
+    expect(report.facts).toContainEqual({
+      label: 'Final URL',
+      value: 'https://evil.example/signin',
+    });
+    expect(report.facts).toContainEqual({ label: 'Network', value: 'AS64500 · EXAMPLE-NET' });
+    // No canvas in tests: the picture is skipped, the report still arrives.
+    expect(report.image).toBeUndefined();
+  });
+
+  it('no past scan: says so and offers Scan now, explaining what it sends', async () => {
+    const fetch = fakeFetch(() => jsonResponse(200, { results: [], total: 0 }));
+    const report = await urlscan.lookup(URL_IOC, providerContext(fetch));
+    expect(report).toMatchObject({ verdict: 'unknown', pill: 'Not scanned', action: 'Scan now' });
+    expect(report.note).toContain('unlisted');
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('Scan now: an unlisted scan, polled until it is ready', async () => {
+    let polls = 0;
+    const fetch = fakeFetch((url) => {
+      if (url.endsWith('/scan/'))
+        return jsonResponse(200, { uuid: UUID, message: 'Submission successful' });
+      if (url.includes('/result/'))
+        return ++polls < 3 ? jsonResponse(404, { status: 404 }) : jsonResponse(200, RESULT);
+      return new Response(null, { status: 404 });
+    });
+    const wait = vi.fn(noWait);
+    const report = await urlscan.lookup(URL_IOC, providerContext(fetch, { scan: true, wait }));
+    const [url, init] = fetch.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('https://urlscan.io/api/v1/scan/');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(init.body as string)).toEqual({ url: URL_IOC.value, visibility: 'unlisted' });
+    expect(wait).toHaveBeenCalledWith(POLL.firstMs);
+    expect(polls).toBe(3);
+    expect(report.verdict).toBe('malicious');
+  });
+
+  it('a scan that never finishes ends with a link to it, not a hang', async () => {
+    const fetch = fakeFetch((url) =>
+      url.endsWith('/scan/') ? jsonResponse(200, { uuid: UUID }) : jsonResponse(404, {}),
+    );
+    const failure = urlscan.lookup(URL_IOC, providerContext(fetch, { scan: true, wait: noWait }));
+    await expect(failure).rejects.toMatchObject({ code: 'timeout' });
+    await expect(failure).rejects.toThrow(`https://urlscan.io/result/${UUID}/`);
+  });
+
+  it('a refused scan (blocked domain) shows urlscan.io’s own reason', async () => {
+    const fetch = fakeFetch(() =>
+      jsonResponse(400, { message: 'DNS Error', description: 'Could not resolve the domain.' }),
+    );
+    await expect(
+      urlscan.lookup(URL_IOC, providerContext(fetch, { scan: true, wait: noWait })),
+    ).rejects.toEqual(new LookupError('bad_request', 'Could not resolve the domain.'));
+  });
+
+  it('a bad key and the rate limit map to the usual errors', async () => {
+    const rejected = fakeFetch(() => jsonResponse(401, { message: 'Unauthorized' }));
+    await expect(urlscan.lookup(DOMAIN, providerContext(rejected))).rejects.toMatchObject({
+      code: 'auth',
+    });
+    const limited = fakeFetch(() => jsonResponse(429, {}, { 'retry-after': '30' }));
+    await expect(urlscan.lookup(DOMAIN, providerContext(limited))).rejects.toMatchObject({
+      code: 'rate_limited',
+      retryAfterSec: 30,
+    });
+  });
+
+  it('verdicts: flagged malicious, scored suspicious, otherwise no verdict (not "clean")', () => {
+    expect(verdictFor({ malicious: true, score: 100 })).toBe('malicious');
+    expect(verdictFor({ malicious: false, score: 20 })).toBe('suspicious');
+    expect(verdictFor({ malicious: false, score: 0 })).toBe('unknown');
+    expect(verdictFor({})).toBe('unknown');
+    expect(toReport({ ...RESULT, verdicts: {} }, NOW)).toMatchObject({
+      pill: 'Not flagged',
+      headline: 'No verdict',
+    });
+  });
+
+  it('a result with no task id is unreadable', () => {
+    expect(() => toReport({ page: {} }, NOW)).toThrow(LookupError);
+  });
+
+  it('adds a small picture of the page when the screenshot can be read', async () => {
+    const drawImage = vi.fn();
+    vi.stubGlobal(
+      'createImageBitmap',
+      vi.fn(() => Promise.resolve({ width: 1280, height: 1024, close: vi.fn() })),
+    );
+    vi.stubGlobal(
+      'OffscreenCanvas',
+      class {
+        constructor(
+          readonly width: number,
+          readonly height: number,
+        ) {}
+        getContext() {
+          return { drawImage };
+        }
+        convertToBlob() {
+          return Promise.resolve(new Blob([new Uint8Array([1, 2, 3])], { type: 'image/jpeg' }));
+        }
+      },
+    );
+    const fetch = fakeFetch((url) =>
+      url.includes('/search/')
+        ? jsonResponse(200, { results: [{ _id: UUID }] })
+        : url.includes('/screenshots/')
+          ? new Response(new Uint8Array([9]), { status: 200 })
+          : jsonResponse(200, RESULT),
+    );
+    const report = await urlscan.lookup(DOMAIN, providerContext(fetch));
+    expect(report.image).toEqual({
+      src: 'data:image/jpeg;base64,AQID',
+      url: `https://urlscan.io/screenshots/${UUID}.png`,
+      alt: 'Screenshot of the page, taken by urlscan.io',
+    });
+    expect(drawImage).toHaveBeenCalledWith(expect.anything(), 0, 0, 640, 512);
+    const shot = fetch.mock.calls.find(([url]) => String(url).includes('/screenshots/'));
+    expect(shot?.[1]).toMatchObject({ credentials: 'omit' });
+  });
+
+  it('checks a key against the quota endpoint', async () => {
+    const fetch = fakeFetch(() =>
+      jsonResponse(200, {
+        limits: { unlisted: { day: { limit: 1000, used: 3, remaining: 997 } } },
+      }),
+    );
+    expect(await urlscan.checkKey({ apiKey: 'k', fetch, timeoutMs: 5000, now: () => NOW })).toBe(
+      'Key is valid · 997 scans left today.',
+    );
+    expect(String(fetch.mock.calls[0]?.[0])).toBe('https://urlscan.io/user/quotas/');
+  });
+});

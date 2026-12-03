@@ -202,6 +202,15 @@ const PREVIEW_REPORTS: Record<ProviderId, Report> = {
     facts: [{ label: 'Publisher', value: 'Simon Tatham' }],
     reportUrl: 'https://echotrail.io/insights/putty.exe/',
   },
+  urlscan: {
+    verdict: 'unknown',
+    pill: 'Not flagged',
+    headline: 'No verdict',
+    caption: 'scanned 2 days ago',
+    tags: [],
+    facts: [],
+    reportUrl: 'https://urlscan.io/',
+  },
 };
 
 /** The theme's own accent, as the color picker should show it. */
@@ -422,7 +431,8 @@ async function main(): Promise<void> {
   const processHosts = {
     origins:
       (chrome.runtime.getManifest() as chrome.runtime.ManifestV3).optional_host_permissions?.filter(
-        (origin) => origin !== '<all_urls>',
+        // urlscan.io is allowed from its key's Test button, not with Windows processes.
+        (origin) => origin !== '<all_urls>' && !origin.startsWith('https://urlscan.io'),
       ) ?? [],
   };
   const showProcesses = (on: boolean) => {

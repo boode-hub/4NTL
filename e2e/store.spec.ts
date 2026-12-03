@@ -118,8 +118,10 @@ test('Unlock on the card opens the ExtensionPay checkout via the settings page',
   worker,
   menuClick,
 }) => {
-  await setClock(worker, PAID_FROM + 10 * DAY, true);
-  await setClock(worker, PAID_FROM + 20 * DAY);
+  // Installed after this build was made (the trial counts from then), then past the trial.
+  const installed = Math.max(PAID_FROM + 10 * DAY, Date.now()) + DAY;
+  await setClock(worker, installed, true);
+  await setClock(worker, installed + 10 * DAY);
   await menuClick('185.220.101.4', 'all');
   const checkout = context.waitForEvent('page', {
     predicate: (p) => p.url().startsWith(`${EXTPAY_URL}/choose-plan`),

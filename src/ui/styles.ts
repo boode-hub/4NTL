@@ -171,6 +171,7 @@ export const CARD_CSS = /* css */ `
 .logo-abuseipdb .logo-ink { fill: var(--fg); }
 .logo-abuseipdb .logo-ring { stroke: light-dark(#e00000, #ff4d4d); }
 .logo-library .logo-stroke { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-linecap: round; }
+.logo-urlscan .logo-stroke { fill: none; stroke: var(--accent); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 .logo-echotrail .logo-stroke { fill: none; stroke: light-dark(#1f94d2, #4fb3ea); stroke-width: 1.4; stroke-linecap: round; }
 
 .pill {
@@ -238,6 +239,10 @@ export const CARD_CSS = /* css */ `
 }
 .more-body:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .card.inline .more-body { max-height: none; overflow: visible; }
+/* urlscan.io's picture of the page. */
+.shot { display: block; margin-top: 8px; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; line-height: 0; }
+.shot canvas { display: block; width: 100%; height: auto; }
+.shot:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* While "Copy card as image" scrolls through the card: everything shown, the glow scrolls along. */
 .card.capturing { scrollbar-width: none; background-attachment: local; }
 .card.capturing .more-body { max-height: none; overflow: visible; }

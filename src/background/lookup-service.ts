@@ -43,6 +43,8 @@ const LOCAL_FAILURES = new Set<LookupFailure['code']>([
 export interface LookupOptions {
   /** Skip the cache (an explicit "Retry"). */
   readonly force?: boolean;
+  /** "Scan now" (urlscan.io): a new scan; its result replaces the cached one. */
+  readonly scan?: boolean;
 }
 
 /**
@@ -84,20 +86,25 @@ export class LookupService {
     options: LookupOptions = {},
   ): Promise<LookupOutcome> {
     const key = `${providerId}|${indicatorKey(indicator)}`;
-    const force = options.force ?? false;
+    const scan = options.scan ?? false;
+    const force = scan || (options.force ?? false);
     const now = this.#deps.now();
     this.#forgetSettled(now);
 
-    const shared = this.#shared.get(key);
+    // A scan never joins a search in flight (or the other way round).
+    const shareKey = scan ? `${key}|scan` : key;
+    // After a scan, the next look reads its (cached) result, not an older search.
+    if (scan) this.#shared.delete(key);
+    const shared = this.#shared.get(shareKey);
     if (shared && (shared.settledAt === undefined || !force)) return shared.promise;
 
     const entry: SharedLookup = {
-      promise: this.#run(this.#deps.providers[providerId], indicator, key, force),
+      promise: this.#run(this.#deps.providers[providerId], indicator, key, force, scan),
     };
     void entry.promise.then(() => {
       entry.settledAt = this.#deps.now();
     });
-    this.#shared.set(key, entry);
+    this.#shared.set(shareKey, entry);
     return entry.promise;
   }
 
@@ -114,6 +121,7 @@ export class LookupService {
     indicator: Indicator,
     key: string,
     force: boolean,
+    scan = false,
   ): Promise<LookupOutcome> {
     const { cache, loadSettings, fetch, now, timeoutMs, library } = this.#deps;
     try {
@@ -142,7 +150,9 @@ export class LookupService {
       if (provider.hosts && hasAccess && !(await hasAccess(provider.hosts))) {
         throw new LookupError(
           'no_permission',
-          `4NTL isn’t allowed to contact ${provider.name}. Open the settings and press Allow under Windows processes.`,
+          isProcessProvider(provider)
+            ? `4NTL isn’t allowed to contact ${provider.name}. Open the settings and press Allow under Windows processes.`
+            : `4NTL isn’t allowed to contact ${provider.name}. Open the settings and press Test next to its key.`,
         );
       }
       if (!provider.keyless && !apiKey) {
@@ -161,6 +171,7 @@ export class LookupService {
         now,
         timeoutMs,
         library,
+        scan,
       });
       const fetchedAt = now();
       // A cache failure (e.g. quota) must never cost the user a result they already paid for.

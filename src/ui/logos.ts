@@ -47,6 +47,18 @@ const LOGOS: Readonly<Record<ProviderId, Logo>> = {
     viewBox: '0 0 16 16',
     parts: [['path', 'logo-stroke', { d: 'M2.5 3v10.5M5 3v10.5M8 4.2l3.2 9.3M13.5 13.5h-11' }]],
   },
+  // urlscan.io (generic, not their mark): a page with a magnifier over it.
+  urlscan: {
+    viewBox: '0 0 16 16',
+    parts: [
+      ['path', 'logo-stroke', { d: 'M9 13.5H2.5v-11h11V7M2.5 5h11' }],
+      [
+        'path',
+        'logo-stroke',
+        { d: 'M13.9 14.4l-1.6-1.6M13 11.2a1.9 1.9 0 1 1-3.8 0 1.9 1.9 0 0 1 3.8 0' },
+      ],
+    ],
+  },
   // A hat inside a "no" sign.
   abuseipdb: {
     viewBox: '0 0 16 16',

@@ -195,6 +195,36 @@ describe('ResultCard – lookup view', () => {
     expect($('[data-provider="virustotal"]')?.dataset.verdict).toBe('clean');
   });
 
+  it('urlscan.io waits for its button; Scan now asks for a new scan', async () => {
+    const DOMAIN: Indicator = { type: 'domain', value: 'evil.example' };
+    const URLSCAN = { id: 'urlscan' as const, name: 'urlscan.io', onDemand: true };
+    const c = client(() =>
+      Promise.resolve({
+        ok: true,
+        report: { ...REPORT, verdict: 'unknown', action: 'Scan now' },
+        fetchedAt: NOW,
+        cached: false,
+      }),
+    );
+    const { card, $ } = mount(c);
+    card.show({ kind: 'lookup', indicator: DOMAIN, providers: [PROVIDERS[1], URLSCAN] });
+    await flush();
+    // Only VirusTotal ran; urlscan.io shows its button.
+    expect(c.lookup).toHaveBeenCalledTimes(1);
+    expect(c.lookup).toHaveBeenCalledWith('virustotal', DOMAIN, false);
+    const idle = $('[data-provider="urlscan"]');
+    expect(idle?.hasAttribute('data-idle')).toBe(true);
+    idle?.querySelector<HTMLButtonElement>('.btn')?.click();
+    expect($('[data-provider="urlscan"]')?.getAttribute('aria-busy')).toBe('true');
+    expect(c.lookup).toHaveBeenLastCalledWith('urlscan', DOMAIN, false);
+    await flush();
+    const scan = [...($('[data-provider="urlscan"]')?.querySelectorAll('.btn') ?? [])].find(
+      (button) => button.textContent === 'Scan now',
+    );
+    (scan as HTMLButtonElement | undefined)?.click();
+    expect(c.lookup).toHaveBeenLastCalledWith('urlscan', DOMAIN, true, true);
+  });
+
   it('sends the user to settings for key problems', async () => {
     const c = client(() =>
       Promise.resolve({ ok: false, error: { code: 'no_api_key', message: 'Add your key.' } }),

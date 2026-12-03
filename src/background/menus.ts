@@ -63,7 +63,8 @@ export async function registerMenus(options: { processes?: boolean } = {}): Prom
   });
   for (const provider of PROVIDER_LIST) {
     // Process-only sources are asked together, from "Look up as a process or service".
-    if (isProcessProvider(provider)) continue;
+    // On-demand sources (urlscan.io) have their own button in the card.
+    if (isProcessProvider(provider) || provider.onDemand) continue;
     await create({
       id: menuItemId(provider.id),
       parentId: ROOT_ID,

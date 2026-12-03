@@ -109,6 +109,8 @@ export interface FakeResponse {
   readonly status: number;
   readonly body?: unknown;
   readonly headers?: Record<string, string>;
+  /** A binary body (base64), e.g. a screenshot, instead of JSON. */
+  readonly bytes?: string;
 }
 
 /** Requests whose URL starts with `prefix` get `responses` in order (the last one repeats). */
@@ -138,6 +140,12 @@ export function installFakeApi(worker: Worker, routes: readonly FakeRoute[]): Pr
       const next =
         route && (route.responses.length > 1 ? route.responses.shift() : route.responses[0]);
       if (!next) return Promise.reject(new TypeError('Failed to fetch'));
+      if (next.bytes !== undefined) {
+        const bytes = Uint8Array.from(atob(next.bytes), (c) => c.charCodeAt(0));
+        return Promise.resolve(
+          new Response(bytes, { status: next.status, headers: next.headers ?? {} }),
+        );
+      }
       return Promise.resolve(
         new Response(next.body === undefined ? null : JSON.stringify(next.body), {
           status: next.status,

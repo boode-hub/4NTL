@@ -55,6 +55,10 @@ export interface Report {
   readonly more?: { readonly facts: readonly Fact[]; readonly lists: readonly ReportList[] };
   /** A quiet line under the details, e.g. what a bigger plan would add. */
   readonly note?: string;
+  /** A picture of the page (urlscan.io): a small JPEG data URL, and the full-size image's address. */
+  readonly image?: { readonly src: string; readonly url: string; readonly alt: string };
+  /** A button under the details that asks the source for more (urlscan.io's "Scan now"). */
+  readonly action?: string;
   /** Links to each source's own page, when a report draws on several. */
   readonly links?: readonly ReportLink[];
   /** Link to the provider's full report for this indicator ('' when it has none). */

@@ -14,6 +14,8 @@ export interface RequestOptions {
   readonly headers: Readonly<Record<string, string>>;
   readonly fetch: FetchLike;
   readonly timeoutMs: number;
+  /** A POST with this JSON body (urlscan.io's "Scan now"); GET without it. */
+  readonly json?: unknown;
 }
 
 function isAbort(error: unknown): boolean {
@@ -28,8 +30,17 @@ export async function getJson(url: string, options: RequestOptions): Promise<Jso
     new LookupError('timeout', `${name} didn't answer within ${Math.round(timeoutMs / 1000)} s.`);
   try {
     const response = await options.fetch(url, {
-      method: 'GET',
-      headers: { Accept: 'application/json', ...options.headers },
+      ...(options.json === undefined
+        ? { method: 'GET', headers: { Accept: 'application/json', ...options.headers } }
+        : {
+            method: 'POST',
+            headers: {
+              Accept: 'application/json',
+              'Content-Type': 'application/json',
+              ...options.headers,
+            },
+            body: JSON.stringify(options.json),
+          }),
       signal: AbortSignal.timeout(timeoutMs),
       // Never mix the user's logged-in web session with API calls.
       credentials: 'omit',

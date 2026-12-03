@@ -4,6 +4,23 @@ All notable changes are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **urlscan.io, on request.** With a urlscan.io key (Settings → API keys, then
+  **Test**, which asks the browser to allow urlscan.io), domain and URL cards
+  show a **Check urlscan.io** button. Nothing is sent to urlscan.io until it is
+  pressed. It shows the latest past scan, without visiting the site: verdict,
+  targeted brands, page title, final URL, IP, country, network and server, and a
+  **picture of the page** (click it for the full size). **Scan now** / **Scan
+  again** submits an unlisted scan and waits for it (about 10–30 s). Without a
+  key nothing changes: no button, no menu entry, no requests.
+
+### Fixed
+
+- A store e2e test assumed it ran before the build date.
+
 ## [0.16.1] - 2026-12-01
 
 ### Fixed

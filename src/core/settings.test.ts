@@ -22,7 +22,7 @@ describe('normalizeSettings', () => {
     expect(
       normalizeSettings({ apiKeys: { virustotal: '  abc \n', abuseipdb: 42, shodan: 'x' } })
         .apiKeys,
-    ).toEqual({ virustotal: 'abc', abuseipdb: '', echotrail: '', library: '' });
+    ).toEqual({ virustotal: 'abc', abuseipdb: '', echotrail: '', library: '', urlscan: '' });
   });
 
   it('clamps, rounds and parses numeric options', () => {

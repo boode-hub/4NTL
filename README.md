@@ -49,6 +49,11 @@ mean: copy, open VirusTotal, paste, enter, read, go back, repeat for AbuseIPDB.
   brackets. Select a whole log line and it lets you pick the indicator.
 - **IPv4, IPv6, domains, URLs, MD5, SHA-1, SHA-256.** AbuseIPDB checks IPs;
   VirusTotal checks everything.
+- **urlscan.io, only when you ask.** With a urlscan.io key, domain and URL
+  cards get a **Check urlscan.io** button: nothing goes to urlscan.io until you
+  press it. It shows the latest past scan (verdict, targeted brand, final URL,
+  IP, country, network) with a **picture of the page**, without visiting the
+  site. **Scan now** asks for a fresh, unlisted scan (about 10–30 s).
 - **Windows processes, if you want them.** Off by default: switch it on in the
   settings, then select `svchost.exe`, `evil.dll` or a path to one. One lookup
   asks everything available, in one card:
@@ -127,7 +132,9 @@ when it closes; the permanent install will come from Firefox Add-ons (AMO).
 Free API keys: [VirusTotal](https://www.virustotal.com/gui/my-apikey) (4 lookups/min,
 500/day) · [AbuseIPDB](https://www.abuseipdb.com/account/api) (1,000 checks/day) ·
 optional [EchoTrail](https://echotrail.io/developers/) (500/month, summaries; its
-free plan is for evaluation and non-commercial use, Team keys get the full record).
+free plan is for evaluation and non-commercial use, Team keys get the full record) ·
+optional [urlscan.io](https://urlscan.io/user/profile/) (searches and scans within
+its daily limits; press **Test** once so the browser allows it).
 The local process library needs no key.
 
 ## Using it
@@ -176,9 +183,10 @@ right-click menu with their own:
 
 - Only `virustotal.com` and `abuseipdb.com` can be contacted (plus, only if you
   switch Windows processes on and allow them, `api.echotrail.io` and the local
-  library's sources), enforced by the extension's permissions and its
-  Content-Security-Policy.
-- 4NTL never submits anything for analysis; it only reads existing reports.
+  library's sources; and, with a key you allowed, `urlscan.io`), enforced by the
+  extension's permissions and its Content-Security-Policy.
+- 4NTL only reads existing reports. The one exception is urlscan.io's **Scan
+  now**, which submits the address only when you press it (unlisted).
 - The page-side card never sees your API keys, and renders API data as plain text only.
 - No analytics, no telemetry, no third-party code.
 

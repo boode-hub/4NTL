@@ -269,3 +269,22 @@ describe('LookupService', () => {
     });
   });
 });
+
+describe('LookupService – Scan now (urlscan.io)', () => {
+  it('asks the provider for a scan, skips the cache, and keeps the result for later', async () => {
+    const { service, lookup } = setup();
+    await service.lookup('virustotal', DOMAIN);
+    expect(lookup.mock.calls[0]?.[1].scan).toBe(false);
+    await service.lookup('virustotal', DOMAIN, { scan: true });
+    expect(lookup).toHaveBeenCalledTimes(2);
+    expect(lookup.mock.calls[1]?.[1].scan).toBe(true);
+    // The scan's result is what a later (cached) look shows.
+    expect(await service.lookup('virustotal', DOMAIN)).toMatchObject({ cached: true });
+  });
+
+  it('a scan never joins a search still in flight', () => {
+    const { service } = setup({ lookup: () => new Promise(() => undefined) });
+    const search = service.lookup('virustotal', DOMAIN);
+    expect(service.lookup('virustotal', DOMAIN, { scan: true })).not.toBe(search);
+  });
+});

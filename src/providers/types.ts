@@ -15,6 +15,10 @@ export interface ProviderContext {
   readonly now: () => number;
   /** The local process library on this computer (only the "Local library" provider uses it). */
   readonly library?: LibraryReader | undefined;
+  /** The user pressed "Scan now": ask for a new scan instead of reading past ones (urlscan.io). */
+  readonly scan?: boolean;
+  /** Pause between polls; injected so tests don't wait. */
+  readonly wait?: (ms: number) => Promise<void>;
 }
 
 export interface LibraryReader {
@@ -33,6 +37,11 @@ export interface Provider {
   readonly name: string;
   /** Needs no API key (the local library). */
   readonly keyless?: boolean;
+  /**
+   * Looked up only when the user asks, from a button in the card (urlscan.io: slow,
+   * and a new scan visits the site). Never part of "Look up" or the menu.
+   */
+  readonly onDemand?: boolean;
   /**
    * Sites the user grants when switching it on (optional host permissions). The
    * browser blocks requests to them otherwise, so 4NTL checks first instead of

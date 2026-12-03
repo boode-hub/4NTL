@@ -4,6 +4,7 @@ import type { ProviderId } from '../core/provider-ids';
 import { abuseipdb } from './abuseipdb';
 import { echotrail } from './echotrail';
 import { library } from './library';
+import { urlscan } from './urlscan';
 import type { Provider } from './types';
 import { virustotal } from './virustotal';
 
@@ -13,6 +14,7 @@ export const PROVIDERS: Readonly<Record<ProviderId, Provider>> = {
   virustotal,
   echotrail,
   library,
+  urlscan,
 };
 
 export const PROVIDER_LIST: readonly Provider[] = Object.values(PROVIDERS);
@@ -26,7 +28,9 @@ export function providersFor(indicator: Indicator): Provider[] {
 }
 
 export function toInfo(provider: Provider): ProviderInfo {
-  return { id: provider.id, name: provider.name };
+  return provider.onDemand
+    ? { id: provider.id, name: provider.name, onDemand: true }
+    : { id: provider.id, name: provider.name };
 }
 
 /** Providers that only look up Windows processes (EchoTrail, the local library). */

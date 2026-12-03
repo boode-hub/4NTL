@@ -30,7 +30,7 @@ export function cropFor(
   return width > 0 && height > 0 ? { sx, sy, width, height } : undefined;
 }
 
-function base64(bytes: Uint8Array): string {
+export function base64(bytes: Uint8Array): string {
   let binary = '';
   for (let i = 0; i < bytes.length; i += 0x8000) {
     binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));

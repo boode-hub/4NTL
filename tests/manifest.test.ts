@@ -48,7 +48,7 @@ describe('manifest', () => {
       { matches: ['https://extensionpay.com/*'], js: ['ExtPay.js'], run_at: 'document_start' },
     ]);
     expect(store.content_security_policy?.extension_pages).toContain(
-      'connect-src https://www.virustotal.com https://api.abuseipdb.com https://extensionpay.com https://api.echotrail.io https://lolbas-project.github.io https://www.loldrivers.io https://hijacklibs.net https://winbindex.m417z.com;',
+      'connect-src https://www.virustotal.com https://api.abuseipdb.com https://extensionpay.com https://api.echotrail.io https://lolbas-project.github.io https://www.loldrivers.io https://hijacklibs.net https://winbindex.m417z.com https://urlscan.io;',
     );
     expect(store.permissions).toEqual(manifest.permissions);
   });
@@ -62,8 +62,11 @@ describe('manifest', () => {
       'https://www.loldrivers.io/*',
       'https://hijacklibs.net/*',
       'https://winbindex.m417z.com/*',
+      // urlscan.io: asked for when the user tests their urlscan.io key.
+      'https://urlscan.io/*',
     ]);
     expect(manifest.host_permissions).not.toContain('<all_urls>');
+    expect(manifest.host_permissions).not.toContain('https://urlscan.io/*');
     expect(manifest.host_permissions).not.toContain('https://api.echotrail.io/*');
   });
 

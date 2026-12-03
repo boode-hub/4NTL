@@ -44,7 +44,13 @@ import { CARD_CSS } from './styles';
 
 export interface CardClient {
   /** Must resolve (never reject) with an outcome. */
-  lookup(provider: ProviderId, indicator: Indicator, force: boolean): Promise<LookupOutcome>;
+  lookup(
+    provider: ProviderId,
+    indicator: Indicator,
+    force: boolean,
+    /** "Scan now" (urlscan.io): a new scan rather than a search of past ones. */
+    scan?: boolean,
+  ): Promise<LookupOutcome>;
   openOptions(): void;
   /** Adds (or refreshes) an entry in the saved list. */
   save(entry: SavedEntry): Promise<void>;
@@ -77,6 +83,7 @@ export const HOST_TAG = 'x-4ntl-card';
 const COPY_FEEDBACK_MS = 1200;
 const NOTE_MS = 6000;
 const LOADING: SectionState = { status: 'loading' };
+const IDLE: SectionState = { status: 'idle' };
 
 /**
  * The card's box in the top window (what a tab screenshot shows), adding the
@@ -517,23 +524,31 @@ export class ResultCard {
       retry: () => {
         run(true);
       },
+      start: () => {
+        swap(renderSection(provider, LOADING, actions, this.#now()));
+        run(false);
+      },
+      act: () => {
+        run(true, true);
+      },
       openOptions: () => {
         this.#options.client.openOptions();
       },
     };
-    let element = renderSection(provider, LOADING, actions, this.#now());
+    // On-demand sources (urlscan.io) wait for their button.
+    let element = renderSection(provider, provider.onDemand ? IDLE : LOADING, actions, this.#now());
     const swap = (next: HTMLElement) => {
       element.replaceWith(next);
       element = next;
       this.#place();
     };
-    const run = (force: boolean) => {
+    const run = (force: boolean, scan = false) => {
       if (force) {
         this.#results.delete(provider.id);
         swap(renderSection(provider, LOADING, actions, this.#now()));
       }
       void this.#options.client
-        .lookup(provider.id, indicator, force)
+        .lookup(provider.id, indicator, force, ...(scan ? ([true] as const) : []))
         .catch((): LookupOutcome => ({
           ok: false,
           error: { code: 'internal', message: 'Lookup failed.' },
@@ -545,7 +560,7 @@ export class ResultCard {
           this.#resave?.();
         });
     };
-    run(false);
+    if (!provider.onDemand) run(false);
     return element;
   }
 

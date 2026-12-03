@@ -52,7 +52,10 @@ export async function presentView(
 ): Promise<void> {
   const view = applyAccess(requested, await deps.access(), (deps.now ?? Date.now)());
   if (view.kind === 'lookup') {
-    for (const provider of view.providers) void deps.service.lookup(provider.id, view.indicator);
+    for (const provider of view.providers) {
+      // On-demand sources (urlscan.io) wait for their button in the card.
+      if (!provider.onDemand) void deps.service.lookup(provider.id, view.indicator);
+    }
   }
   if (target !== undefined) {
     if (await deps.presentInPage(target, view, corner)) return;

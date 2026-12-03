@@ -7,6 +7,7 @@
  */
 import { parseIndicator, type Indicator } from '../core/indicator';
 import type { CardView, InspectResponse } from '../core/messages';
+import type { ProviderId } from '../core/provider-ids';
 import type { FrameTarget } from './present';
 import { buildView, CAPTURE_NOTICE, NO_LINK_NOTICE, viewForIndicators } from './view';
 
@@ -16,6 +17,8 @@ export interface LinkCheck {
   readonly linkUrl?: string | undefined;
   /** The page the right-click happened on. */
   readonly pageUrl?: string | undefined;
+  /** Sources that can't answer right now (urlscan.io without a key). */
+  readonly skip?: readonly ProviderId[] | undefined;
 }
 
 export interface LinkDeps {
@@ -64,10 +67,12 @@ export async function checkLink(check: LinkCheck, deps: LinkDeps): Promise<CardV
       : { urls: [] };
   const indicators = indicatorsFromUrls(found.urls);
   // No link at all: an IP, domain or hash written in what was clicked (a table cell, a field).
-  const fromText = indicators.length === 0 && found.text ? buildView(found.text, 'all') : undefined;
+  const skip = check.skip ?? [];
+  const fromText =
+    indicators.length === 0 && found.text ? buildView(found.text, 'all', { skip }) : undefined;
 
   let view: CardView;
-  if (indicators.length > 0) view = viewForIndicators(indicators, 'all');
+  if (indicators.length > 0) view = viewForIndicators(indicators, 'all', false, skip);
   else if (fromText && fromText.kind !== 'notice') view = fromText;
   else if (target && (await deps.capture(target))) view = CAPTURE_NOTICE;
   else view = NO_LINK_NOTICE;
@@ -80,8 +85,9 @@ export async function checkCaptured(
   url: string,
   target: FrameTarget | undefined,
   present: LinkDeps['present'],
+  skip: readonly ProviderId[] = [],
 ): Promise<CardView> {
-  const view = viewForIndicators(indicatorsFromUrls([url]), 'all');
+  const view = viewForIndicators(indicatorsFromUrls([url]), 'all', false, skip);
   await present(view.kind === 'notice' ? NO_LINK_NOTICE : view, target);
   return view;
 }

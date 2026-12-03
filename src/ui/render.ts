@@ -11,6 +11,7 @@ import {
   type LookupFailure,
   type Fact,
   type LookupOutcome,
+  type Report,
   type ReportList,
 } from '../core/result';
 import { h, icon, ICONS, sharinganEye } from './dom';
@@ -34,10 +35,17 @@ export const ERROR_LABELS: Readonly<Record<LookupErrorCode, string>> = {
 };
 
 export type SectionState =
-  { readonly status: 'loading' } | { readonly status: 'done'; readonly outcome: LookupOutcome };
+  | { readonly status: 'loading' }
+  | { readonly status: 'done'; readonly outcome: LookupOutcome }
+  /** An on-demand source (urlscan.io) before its button is pressed. */
+  | { readonly status: 'idle' };
 
 export interface SectionActions {
   readonly retry: () => void;
+  /** Looks an on-demand source up (its "Check …" button). */
+  readonly start: () => void;
+  /** The report's own button (urlscan.io's "Scan now"). */
+  readonly act: () => void;
   readonly openOptions: () => void;
 }
 
@@ -203,12 +211,53 @@ function lists(items: readonly ReportList[]): HTMLElement {
   );
 }
 
+/**
+ * The page's picture, drawn on a canvas: an <img> would be subject to the host
+ * page's image policy (CSP), a canvas isn't. A click opens the full-size image.
+ */
+function picture(image: NonNullable<Report['image']>): HTMLElement | null {
+  const comma = image.src.indexOf(',');
+  if (!image.src.startsWith('data:image/jpeg;base64,') || comma < 0) return null;
+  const canvas = h('canvas', { attrs: { role: 'img', 'aria-label': image.alt } });
+  void (async () => {
+    try {
+      const bytes = Uint8Array.from(atob(image.src.slice(comma + 1)), (c) => c.charCodeAt(0));
+      const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/jpeg' }));
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+      canvas.getContext('2d')?.drawImage(bitmap, 0, 0);
+      bitmap.close();
+    } catch {
+      canvas.remove(); // no picture rather than a blank box
+    }
+  })();
+  const open = link(image.url, '');
+  if (!open) return canvas;
+  open.className = 'shot';
+  open.title = 'Open the full-size screenshot';
+  open.replaceChildren(canvas);
+  return open;
+}
+
 export function renderSection(
   provider: ProviderInfo,
   state: SectionState,
   actions: SectionActions,
   nowMs: number,
 ): HTMLElement {
+  if (state.status === 'idle') {
+    return h(
+      'section',
+      { class: 'provider v-unknown', attrs: { 'data-provider': provider.id, 'data-idle': '' } },
+      sectionHead(provider, 'On request'),
+      h(
+        'div',
+        { class: 'foot' },
+        h('span', { class: 'meta' }, 'Past scans and a picture of the page'),
+        h('div', { class: 'actions' }, button(`Check ${provider.name}`, actions.start)),
+      ),
+    );
+  }
   if (state.status === 'loading') {
     return h(
       'section',
@@ -242,6 +291,7 @@ export function renderSection(
       h('span', { class: 'headline-caption' }, report.caption),
     ),
     report.score !== undefined && gauge(report.score),
+    report.image && picture(report.image),
     report.tags.length > 0 &&
       h('div', { class: 'tags' }, ...report.tags.map((tag) => h('span', { class: 'tag' }, tag))),
     report.facts.length > 0 && facts(report.facts),
@@ -270,6 +320,7 @@ export function renderSection(
       h(
         'div',
         { class: 'actions' },
+        report.action && button(report.action, actions.act),
         ...(report.links ?? []).map((source) => link(source.url, source.label)),
         link(report.reportUrl, 'Full report'),
       ),

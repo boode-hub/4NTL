@@ -45,7 +45,7 @@ export const SETTINGS_LIMITS = {
 } as const;
 
 export const DEFAULT_SETTINGS: Settings = {
-  apiKeys: { abuseipdb: '', virustotal: '', echotrail: '', library: '' },
+  apiKeys: { abuseipdb: '', virustotal: '', echotrail: '', library: '', urlscan: '' },
   abuseIpdbMaxAgeDays: 90,
   cacheTtlMinutes: 30,
   appearance: { theme: 'auto', accent: '', background: '', width: 0 },

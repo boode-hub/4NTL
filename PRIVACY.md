@@ -22,6 +22,12 @@ right-clicked is sent to:
 - **Winbindex** (`winbindex.m417z.com`), only if you switched Windows processes
   on and allowed it: the file name you look up (for example `lsass.exe`), with
   no key, to check it against Microsoft's genuine builds,
+- **urlscan.io** (`urlscan.io`), only if you added a urlscan.io key, allowed it,
+  and pressed **Check urlscan.io** on a card: the domain or URL on that card, to
+  search urlscan.io's past scans of it. Only if you then press **Scan now** is
+  the address submitted for a new scan: urlscan.io's servers visit it, and the
+  scan is _unlisted_ (left out of urlscan.io's public feed and search, but
+  visible to urlscan.io and to its security researchers),
 
 depending on the provider you picked, together with **your own API key** for
 that service. The request goes directly from your browser to that service.
@@ -34,8 +40,9 @@ Nothing passes through any server of ours; 4NTL has no server.
   `.lan`, and similar), not even inside links you right-click;
 - anything about you or what you look up automatically, in the background, or
   without you asking;
-- files or URLs for analysis: it only reads existing reports and never submits
-  anything to VirusTotal.
+- files or URLs for analysis, except a URL you submit yourself with urlscan.io's
+  **Scan now**: it only reads existing reports, and never submits anything to
+  VirusTotal.
 
 **The local process library.** If you switch Windows processes on, 4NTL
 downloads public, open-source lists from their projects:
@@ -49,8 +56,9 @@ when you switch Windows processes off.
 
 Those services handle the requests under their own privacy policies:
 [VirusTotal](https://support.virustotal.com/hc/en-us/articles/115002168385-Privacy-Policy),
-[AbuseIPDB](https://www.abuseipdb.com/privacy-policy) and
-[EchoTrail](https://echotrail.io/privacy/).
+[AbuseIPDB](https://www.abuseipdb.com/privacy-policy),
+[EchoTrail](https://echotrail.io/privacy/) and
+[urlscan.io](https://urlscan.io/privacy/).
 
 ## Paying for the store edition (Chrome Web Store / Firefox Add-ons only)
 

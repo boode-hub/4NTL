@@ -78,7 +78,10 @@ export function createMessageRouter(deps: RouterDeps): Listener {
                     message: 'Unlock 4NTL in its settings to keep looking things up.',
                   },
                 }
-              : deps.service.lookup(message.provider, indicator, { force: message.force }),
+              : deps.service.lookup(message.provider, indicator, {
+                  force: message.force,
+                  ...(message.scan ? { scan: true } : {}),
+                }),
           )
           .then(sendResponse);
         return true; // keep the channel open for the async response

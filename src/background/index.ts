@@ -70,8 +70,9 @@ const service = new LookupService({
  */
 async function viewOptions(): Promise<{ processes: boolean; skip: ProviderId[] }> {
   const settings = await loadSettings();
-  if (!settings.processes) return { processes: false, skip: [] };
-  const skip: ProviderId[] = [];
+  // urlscan.io's button shows only once there's a key for it.
+  const skip: ProviderId[] = settings.apiKeys.urlscan ? [] : ['urlscan'];
+  if (!settings.processes) return { processes: false, skip };
   if (!settings.apiKeys.echotrail) skip.push('echotrail');
   if (!(await library.ready())) skip.push('library');
   void library.ensure().catch(() => undefined); // retry a failed first download, on use
@@ -184,7 +185,8 @@ async function onMenuClick(info: MenuClick, tab: chrome.tabs.Tab | undefined): P
     return;
   }
   if (info.menuItemId === LINK_ITEM_ID) {
-    await checkLink({ target, linkUrl: info.linkUrl, pageUrl: info.pageUrl }, linkDeps);
+    const { skip } = await viewOptions();
+    await checkLink({ target, linkUrl: info.linkUrl, pageUrl: info.pageUrl, skip }, linkDeps);
     return;
   }
   const scope = scopeFromMenuItem(info.menuItemId);
@@ -281,7 +283,8 @@ chrome.runtime.onMessage.addListener(
     license,
     captureCard,
     onCaptured: async (url, sender) => {
-      await checkCaptured(url, frameOf(sender.tab, sender.frameId), linkDeps.present);
+      const { skip } = await viewOptions();
+      await checkCaptured(url, frameOf(sender.tab, sender.frameId), linkDeps.present, skip);
     },
     updateLibrary: () => library.refresh(true),
   }),

@@ -84,6 +84,12 @@ describe('handleLookupRequest', () => {
     expect(d.presentInWindow).not.toHaveBeenCalled();
   });
 
+  it('leaves urlscan.io (on demand) to its button in the card', async () => {
+    const d = deps(true);
+    await handleLookupRequest({ target, selection: 'evil.com', scope: 'all' }, d.value);
+    expect(d.lookup.mock.calls.map((call) => (call as unknown[])[0])).toEqual(['virustotal']);
+  });
+
   it('falls back to a window when the page cannot host the card', async () => {
     const d = deps(false);
     const view = await handleLookupRequest(
