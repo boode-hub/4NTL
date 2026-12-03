@@ -6,6 +6,8 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.17.1] - 2026-12-04
+
 ### Fixed
 
 - The urlscan.io picture in the card is sharp when you zoom in: it is kept at
