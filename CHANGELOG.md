@@ -6,6 +6,8 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.17.2] - 2026-12-08
+
 ### Changed
 
 - **Faster urlscan.io checks.** The page's picture now downloads alongside the
