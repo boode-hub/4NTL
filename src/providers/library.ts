@@ -91,17 +91,33 @@ export function toReport(
   });
 
   // The headline: the one number (or name) that answers "is this normal?" first.
+  const count = (n: number, one: string, many: string): [string, string] => [
+    formatNumber(n),
+    n === 1 ? one : many,
+  ];
   const [headline, caption] =
     drivers.length > 0
-      ? [formatNumber(driverHashes.length), 'known bad driver files (LOLDrivers)']
+      ? count(
+          driverHashes.length,
+          'known bad driver file (LOLDrivers)',
+          'known bad driver files (LOLDrivers)',
+        )
       : core
         ? [core.parent.replace(/ \(exits\)$/, ''), 'is its expected parent']
         : lolbas
-          ? [formatNumber(abuse.length), 'abuse techniques on LOLBAS']
+          ? count(abuse.length, 'abuse technique on LOLBAS', 'abuse techniques on LOLBAS')
           : hijack.length > 0
-            ? [formatNumber(executables.length), 'programs can be made to load a fake copy']
+            ? count(
+                executables.length,
+                'program can be made to load a fake copy',
+                'programs can be made to load a fake copy',
+              )
             : ms
-              ? [formatNumber(ms.builds), 'genuine Microsoft builds (Winbindex)']
+              ? count(
+                  ms.builds,
+                  'genuine Microsoft build (Winbindex)',
+                  'genuine Microsoft builds (Winbindex)',
+                )
               : ['—', 'not in LOLBAS, LOLDrivers, HijackLibs or Winbindex'];
 
   const mitre = unique(lolbas?.commands.map((c) => c.mitre) ?? []);

@@ -24,3 +24,12 @@ The country flags in the result card and the saved list are drawn with the
 The flag artwork comes from [Twemoji](https://github.com/twitter/twemoji),
 Copyright 2019 Twitter, Inc and other contributors, licensed under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+## Inter and JetBrains Mono fonts (README pictures only)
+
+`scripts/media/` holds Latin subsets of [Inter](https://github.com/rsms/inter)
+(Copyright (c) 2016 The Inter Project Authors) and
+[JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) (Copyright 2020 The
+JetBrains Mono Project Authors). They only draw the pictures in `docs/media` and
+are not part of the extension. Both are under the SIL Open Font License 1.1; the
+license texts sit next to them (`Inter-OFL.txt`, `JetBrainsMono-OFL.txt`).

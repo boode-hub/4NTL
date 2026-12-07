@@ -109,6 +109,23 @@ describe('Local library card', () => {
     ]);
   });
 
+  it('one technique reads "1 abuse technique", not "techniques"', () => {
+    const one: LibraryMatch = {
+      ...RUNDLL32,
+      lolbas: {
+        description: 'Used by Windows to execute dll files',
+        paths: [],
+        detections: 0,
+        url: '',
+        commands: [{ usecase: 'Execute DLL file', mitre: 'T1218.011', category: 'Execute' }],
+      },
+    };
+    expect(toReport('rundll32.exe', one, undefined)).toMatchObject({
+      headline: '1',
+      caption: 'abuse technique on LOLBAS',
+    });
+  });
+
   it('a driver: malicious beats vulnerable, with its hashes to compare', () => {
     const drivers = [
       {

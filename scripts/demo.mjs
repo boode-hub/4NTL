@@ -1,20 +1,34 @@
 /**
- * Regenerates the README media in docs/media: an animated walkthrough
- * (demo.gif), an install walkthrough (install.gif; both need ffmpeg on PATH)
- * and screenshots of each theme.
+ * Regenerates the README media in docs/media: a picture of each feature, the
+ * banner (hero.png) and the themes strip, set in the 4N look
+ * (scripts/media/pages.mjs); an animated walkthrough (demo.gif) and an install
+ * walkthrough (install.gif). The GIFs need ffmpeg on PATH.
  *
- *   npm run demo
+ *   npm run demo                                 everything
+ *   node scripts/demo.mjs pictures demo.gif      only these (after npm run build:e2e)
  *
- * Uses the e2e build with recorded API responses, so no keys or quota are
- * needed and the results are always the same. The browser's own context menu
- * can't be recorded by automation, so the demo page draws a look-alike with the
- * same entries; everything after the click is the real extension.
+ * Uses the e2e build with made-up API responses, so no keys or quota are
+ * needed and the results are always the same. E2E_BROWSER, if set, is the
+ * Chromium-based browser to use instead of Playwright's Chromium. The
+ * browser's own context menu can't be recorded by automation, so the pages
+ * draw a look-alike with the same entries; everything after the click is the
+ * real extension.
  */
 import { chromium } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { mkdir, readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  frame,
+  hero,
+  LOG_LINE,
+  PAGES,
+  PHISH_DOMAIN,
+  PHISH_PAGE,
+  SIEM_LOG,
+  themes,
+} from './media/pages.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const extension = path.join(root, 'dist-e2e');
@@ -24,153 +38,192 @@ const DEMO_URL = 'http://4ntl.demo/';
 const VIEWPORT = { width: 900, height: 560 };
 /** README GIFs stay narrower than GitHub's README column on laptop screens. */
 const GIF_WIDTH = 700;
+/** Feature pictures: the page in a 1080 × 640 window, drawn at 1.5× so text stays sharp. */
+const SCENE = { width: 1080, height: 640 };
+const SCALE = 1.5;
 /** The release build, for the install walkthrough (shows the real extension name). */
 const releaseBuild = path.join(root, 'dist');
 const RELEASES_URL = 'https://github.com/boode-hub/4NTL/releases/latest';
+const BROWSER = process.env.E2E_BROWSER
+  ? { executablePath: process.env.E2E_BROWSER }
+  : { channel: 'chromium' };
+const wanted = process.argv.slice(2);
+const want = (name) => wanted.length === 0 || wanted.includes(name);
 
 const fixture = async (name) =>
   JSON.parse(await readFile(path.join(root, 'tests', 'fixtures', name), 'utf8'));
-const icon = (await readFile(path.join(root, 'public', 'icons', 'icon-16.png'))).toString('base64');
+const now = Math.floor(Date.now() / 1000);
+const DAY = 86_400;
 
+// The phishing site the demo pages lead to (made up), as the providers would describe it.
+const vtUrl = await fixture('virustotal/url.json');
+Object.assign(vtUrl.data.attributes, {
+  url: `https://${PHISH_DOMAIN}/statement`,
+  last_final_url: `https://${PHISH_DOMAIN}/signin`,
+  title: 'Contoso Bank · Sign in',
+  last_analysis_date: now - 3600,
+  last_analysis_stats: { harmless: 55, malicious: 11, suspicious: 1, undetected: 27, timeout: 0 },
+});
+const vtDomain = await fixture('virustotal/domain.json');
+vtDomain.data.id = PHISH_DOMAIN;
+Object.assign(vtDomain.data.attributes, {
+  registrar: 'Example Registrar, LLC',
+  creation_date: now - 3 * DAY,
+  categories: { 'Vendor A': 'phishing', 'Vendor B': 'fraud' },
+  reputation: -14,
+  last_analysis_date: now - 3600,
+  last_analysis_stats: { harmless: 51, malicious: 9, suspicious: 2, undetected: 32, timeout: 0 },
+});
+const SCAN_ID = '0b2c6e57-1111-4c4e-9f0a-2d3c4b5a6f70';
+
+/** [URL prefix, JSON body, or { png: base64 }]; anything else gets a 404. */
 const ROUTES = [
   ['https://api.abuseipdb.com/', await fixture('abuseipdb/check.json')],
   ['https://www.virustotal.com/api/v3/ip_addresses/', await fixture('virustotal/ip.json')],
   ['https://www.virustotal.com/api/v3/files/', await fixture('virustotal/file.json')],
-  ['https://www.virustotal.com/api/v3/urls/', await fixture('virustotal/url.json')],
+  ['https://www.virustotal.com/api/v3/urls/', vtUrl],
+  ['https://www.virustotal.com/api/v3/domains/', vtDomain],
+  [
+    'https://api.echotrail.io/',
+    {
+      process_name: 'rundll32.exe',
+      description: 'Loads and runs 32-bit DLLs.',
+      classification: { category: 'System', publisher: 'Microsoft Windows', is_lolbin: true },
+      executions: { total: 912_345 },
+      parents: {
+        total: 912_345,
+        top: [
+          { name: 'svchost.exe', count: 611_271, percentage: 67 },
+          { name: 'explorer.exe', count: 155_098, percentage: 17 },
+          { name: 'msiexec.exe', count: 45_617, percentage: 5 },
+        ],
+      },
+      children: { top: [{ name: 'conhost.exe', count: 1200 }] },
+      grandparents: { top: [{ name: 'services.exe', count: 870_000 }] },
+      paths: {
+        total: 912_345,
+        top: [
+          { path: 'C:\\Windows\\System32', count: 902_301, percentage: 98.9 },
+          { path: 'C:\\Windows\\SysWOW64', count: 10_036, percentage: 1.1 },
+        ],
+      },
+      hashes: {
+        top: [
+          {
+            sha256: '9f2c4b7e1a03d6c58e7b2f40c9d1a6e3b5f8072d4c1e9a3b6d0f5c27e8a14b93',
+            count: 501_890,
+            percentage: 55,
+          },
+        ],
+      },
+    },
+  ],
+  // The local library's sources, as their projects publish them (trimmed).
+  [
+    'https://lolbas-project.github.io/api/lolbas.json',
+    [
+      {
+        Name: 'Rundll32.exe',
+        Description: 'Used by Windows to execute dll files',
+        Commands: [{ Usecase: 'Execute DLL file', MitreID: 'T1218.011', Category: 'Execute' }],
+        Full_Path: [{ Path: 'C:\\Windows\\System32\\rundll32.exe' }],
+        url: 'https://lolbas-project.github.io/lolbas/Binaries/Rundll32/',
+      },
+    ],
+  ],
+  [
+    'https://www.loldrivers.io/api/drivers.json',
+    [{ Id: '00561455-9da1-4f0c', Category: 'vulnerable driver', Tags: ['RTCore64.sys'] }],
+  ],
+  ['https://hijacklibs.net/api/hijacklibs.json', [{ Name: 'version.dll', Vendor: 'Microsoft' }]],
+  ['https://urlscan.io/api/v1/search/', { results: [{ task: { uuid: SCAN_ID } }], total: 1 }],
+  [
+    'https://urlscan.io/api/v1/result/',
+    {
+      task: { uuid: SCAN_ID, time: new Date(Date.now() - 2 * 3600_000).toISOString() },
+      page: {
+        url: `https://${PHISH_DOMAIN}/signin`,
+        title: 'Contoso Bank · Sign in',
+        ip: '203.0.113.7',
+        country: 'NL',
+        asn: 'AS64500',
+        asnname: 'EXAMPLE-HOSTING',
+      },
+      verdicts: { overall: { malicious: true, score: 100, brands: [{ name: 'Contoso Bank' }] } },
+    },
+  ],
 ];
 
-const LOG_LINE =
-  '2026-10-27 09:14:02 DENY src=10.0.0.5 dst=185.220.101.4 sha256=275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f';
-
-const PAGE = `<!doctype html><html><head><meta charset="utf-8"><title>Incident 2026-1027</title>
-<style>
-  :root { color-scheme: light dark; --bg: light-dark(#ffffff, #0b0f17); --fg: light-dark(#1e293b, #e2e8f0);
-    --muted: light-dark(#64748b, #94a3b8); --code: light-dark(#f1f5f9, #151b26); }
-  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.65 'Segoe UI', system-ui, sans-serif; }
-  main { max-width: 780px; margin: 0 auto; padding: 18px 24px; }
-  .tlp { display: inline-block; font: 600 11px/1 system-ui; letter-spacing: .06em; padding: 4px 8px;
-    border-radius: 4px; background: #f59e0b; color: #111; }
-  h1 { font-size: 22px; margin: 10px 0 2px; } h2 { font-size: 15px; margin: 14px 0 4px; }
-  .meta { color: var(--muted); margin: 0; font-size: 13px; }
-  code, pre { font: 13px/1.6 Consolas, ui-monospace, monospace; background: var(--code); border-radius: 6px; }
-  code { padding: 1px 5px; } pre { padding: 10px 12px; white-space: pre-wrap; word-break: break-all; }
-  #menu, #sub, #lmenu { position: fixed; display: none; min-width: 230px; padding: 4px 0; background: #fff; color: #1f1f1f;
-    border: 1px solid #d6d6d6; border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,.18);
-    font: 13px/1 'Segoe UI', system-ui; user-select: none; z-index: 2147483646; }
-  .item { display: flex; align-items: center; gap: 8px; padding: 7px 14px 7px 12px; white-space: nowrap; }
-  .item.on { background: #e8e8e8; } .item .ico { width: 16px; } .item .arrow { margin-left: auto; padding-left: 18px; }
-  .sep { height: 1px; background: #e0e0e0; margin: 4px 0; }
-  #cursor { position: fixed; left: 0; top: 0; width: 22px; height: 22px; pointer-events: none; z-index: 2147483647;
-    transform: translate(-2px, -1px); }
-</style></head><body>
-<main>
-  <span class="tlp">TLP:AMBER</span>
-  <h1>Incident 2026-1027 · Suspicious outbound traffic</h1>
-  <p class="meta">SOC analyst notes · workstation WS-0442</p>
-  <h2>Summary</h2>
-  <p>Shortly after a user opened an email attachment, WS-0442 connected to
-     <code id="ip">185.220.101.4</code> on port 443. The dropper came from
-     <a id="dl" href="http://malware.wicar.org/data/eicar.com">this download link</a> and was quarantined by EDR.</p>
-  <h2>Firewall log</h2>
-  <pre id="log">${LOG_LINE}</pre>
-  <h2>Phishing email</h2>
-  <p>The lure's button has no link at all: its address only appears when clicked.
-     <button id="cta" style="font: 600 14px system-ui; padding: 8px 16px; border: 0; border-radius: 6px; background: #2563eb; color: #fff; margin-left: 6px">Verify your account</button></p>
-</main>
-<div id="menu">
-  <div class="item">Copy</div>
-  <div class="item">Print…</div>
-  <div class="sep"></div>
-  <div class="item" id="ntl"><img class="ico" src="data:image/png;base64,${icon}"><span id="ntl-title"></span><span class="arrow">▸</span></div>
-  <div class="sep"></div>
-  <div class="item">Inspect</div>
-</div>
-<div id="lmenu" class="menu">
-  <div class="item">Open link in new tab</div>
-  <div class="item">Copy link address</div>
-  <div class="sep"></div>
-  <div class="item" id="ntl-link"><img class="ico" src="data:image/png;base64,${icon}">4NTL: check this link</div>
-  <div class="sep"></div>
-  <div class="item">Inspect</div>
-</div>
-<div id="sub">
-  <div class="item" data-scope="abuseipdb">AbuseIPDB</div>
-  <div class="item" data-scope="virustotal">VirusTotal</div>
-  <div class="sep"></div>
-  <div class="item" data-scope="all">All providers</div>
-</div>
-<svg id="cursor" viewBox="0 0 22 22"><path d="M3 2l0 16 4.2-3.9 2.7 6.1 2.6-1.1-2.7-6 5.7-.3z" fill="#111" stroke="#fff" stroke-width="1.3" stroke-linejoin="round"/></svg>
-<script>
-  const menu = document.getElementById('menu'), sub = document.getElementById('sub'), lmenu = document.getElementById('lmenu');
-  document.getElementById('cta').addEventListener('click', () => { location.href = 'https://evil.com/verify-account'; });
-  const cursor = document.getElementById('cursor');
-  addEventListener('mousemove', (e) => { cursor.style.left = e.clientX + 'px'; cursor.style.top = e.clientY + 'px'; }, true);
-  for (const el of [menu, sub, lmenu]) el.addEventListener('mousedown', (e) => e.preventDefault()); // keep the selection
-  for (const item of document.querySelectorAll('.item')) {
-    item.addEventListener('mouseenter', () => {
-      item.parentElement.querySelectorAll('.item').forEach((i) => i.classList.toggle('on', i === item));
-      if (item.parentElement === menu) sub.style.display = item.id === 'ntl' ? 'block' : 'none';
-    });
-  }
-  addEventListener('contextmenu', (e) => {
-    e.preventDefault();
-    if (e.target.closest('a')) { Object.assign(lmenu.style, { display: 'block', left: e.clientX + 'px', top: e.clientY + 'px' }); return; }
-    const text = String(getSelection()).trim();
-    document.getElementById('ntl-title').textContent = '4NTL: look up “' + (text.length > 24 ? text.slice(0, 24) + '…' : text) + '”';
-    Object.assign(menu.style, { display: 'block', left: e.clientX + 'px', top: e.clientY + 'px' });
-    const r = document.getElementById('ntl').getBoundingClientRect();
-    const flip = r.right + 236 > innerWidth; // open the submenu leftwards near the edge
-    Object.assign(sub.style, { left: (flip ? r.left - 234 : r.right - 2) + 'px', top: r.top - 5 + 'px' });
-  });
-  window.closeMenu = () => { menu.style.display = sub.style.display = lmenu.style.display = 'none'; document.querySelectorAll('.on').forEach((i) => i.classList.remove('on')); };
-</script></body></html>`;
-
 /** Fake provider APIs inside the service worker, with latency so the loading state shows. */
-async function installFakeApi(worker, delayMs) {
+async function installFakeApi(worker, delayMs, routes = ROUTES) {
   await worker.evaluate(
-    ([routes, delay]) => {
+    ([table, delay]) => {
       globalThis.fetch = async (input) => {
-        const url = String(input);
-        const route = routes.find(([prefix]) => url.startsWith(prefix));
+        const url = input instanceof Request ? input.url : String(input);
+        const route = table.find(([prefix]) => url.startsWith(prefix));
         await new Promise((resolve) => setTimeout(resolve, delay));
+        if (route?.[1].png) {
+          const bytes = Uint8Array.from(atob(route[1].png), (c) => c.charCodeAt(0));
+          return new Response(bytes, { headers: { 'content-type': 'image/png' } });
+        }
         return new Response(JSON.stringify(route ? route[1] : {}), {
           status: route ? 200 : 404,
           headers: { 'content-type': 'application/json' },
         });
       };
     },
-    [ROUTES, delayMs],
+    [routes, delayMs],
   );
 }
 
-const setSettings = (worker, appearance) =>
+/** Made-up keys in the right shapes, and Windows processes on: every feature shows. */
+const KEYS = {
+  virustotal: 'a'.repeat(64),
+  abuseipdb: 'b'.repeat(80),
+  urlscan: '01234567-89ab-cdef-0123-456789abcdef',
+  echotrail: 'et_live_testkey12345',
+};
+const SHARINGAN = { theme: 'sharingan', accent: '' };
+/** `width`: the card's, as if dragged wider (0 = its normal width). */
+const setSettings = (worker, appearance, width = 0) =>
   worker.evaluate(
-    (value) =>
+    ([apiKeys, value, w]) =>
       chrome.storage.local.set({
-        'settings.v1': {
-          apiKeys: { virustotal: 'a'.repeat(64), abuseipdb: 'b'.repeat(80) },
-          appearance: value,
-        },
+        'settings.v1': { apiKeys, appearance: { ...value, width: w }, processes: true },
       }),
-    appearance,
+    [KEYS, appearance, width],
   );
 
-const menuClick = (worker, selection, scope) =>
-  worker.evaluate(
-    ([url, text, which]) => globalThis.__4ntl.simulateMenuClick(url, text, which),
-    [DEMO_URL, selection, scope],
-  );
+/** Calls a test hook in the service worker (src/background/index.ts), e.g. a menu click. */
+const hook = (worker, name, ...args) =>
+  worker.evaluate(([fn, params]) => globalThis.__4ntl[fn](...params), [name, args]);
 
-async function launch(record) {
+/** Windows processes are on: wait until the local library has downloaded. */
+async function libraryReady(worker) {
+  for (let tries = 0; tries < 100; tries++) {
+    const ready = await worker.evaluate(async () => {
+      const meta = (await chrome.storage.local.get('library.meta.v1'))['library.meta.v1'] ?? {};
+      return Object.values(meta).filter((source) => source.updatedAt > 0).length;
+    });
+    if (ready === 3) return;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error('The process library never downloaded.');
+}
+
+async function launch({ record = false, viewport = VIEWPORT, scale = 1 } = {}) {
   const context = await chromium.launchPersistentContext('', {
-    channel: 'chromium',
-    viewport: VIEWPORT,
-    deviceScaleFactor: record ? 1 : 2,
-    ...(record ? { recordVideo: { dir: videoDir, size: VIEWPORT } } : {}),
+    ...BROWSER,
+    viewport,
+    deviceScaleFactor: scale,
+    ...(record ? { recordVideo: { dir: videoDir, size: viewport } } : {}),
     args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
   });
   await context.route(`${DEMO_URL}**`, (route) =>
-    route.fulfill({ contentType: 'text/html', body: PAGE }),
+    route.fulfill({
+      contentType: 'text/html',
+      body: PAGES[new URL(route.request().url()).pathname] ?? PAGES['/'],
+    }),
   );
   const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
   // Close the settings tab opened on install.
@@ -196,7 +249,7 @@ async function dragSelect(page, selector) {
   await page.locator(selector).selectText(); // normalise the exact range
 }
 
-/** Right-clicks a link and picks "4NTL: check this link". */
+/** Right-clicks a link and picks 4NTL → Check this link. */
 async function useLinkMenu(page, worker, selector) {
   const link = page.locator(selector);
   const box = await link.boundingBox();
@@ -206,13 +259,14 @@ async function useLinkMenu(page, worker, selector) {
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: 'right' });
   await pause(page, 500);
   const entry = await page.locator('#ntl-link').boundingBox();
-  await glide(page, entry.x + 60, entry.y + entry.height / 2, 14);
+  await glide(page, entry.x + 40, entry.y + entry.height / 2, 14);
   await pause(page, 450);
+  const check = await page.locator('#lsub [data-check]').boundingBox();
+  await glide(page, check.x + 10, entry.y + entry.height / 2, 8);
+  await glide(page, check.x + 40, check.y + check.height / 2, 8);
+  await pause(page, 350);
   await page.evaluate(() => window.closeMenu());
-  await worker.evaluate(
-    ([url, l]) => globalThis.__4ntl.simulateLinkClick(url, l),
-    [DEMO_URL, href],
-  );
+  await hook(worker, 'simulateLinkClick', DEMO_URL, href);
 }
 
 async function useMenu(page, worker, selection, scope) {
@@ -231,13 +285,13 @@ async function useMenu(page, worker, selection, scope) {
   await glide(page, target.x + 30, target.y + target.height / 2, 10);
   await pause(page, 350);
   await page.evaluate(() => window.closeMenu());
-  await menuClick(worker, selection, scope);
+  await hook(worker, 'simulateMenuClick', DEMO_URL, selection, scope);
 }
 
 async function recordWalkthrough() {
-  const { context, worker } = await launch(true);
-  await setSettings(worker, { theme: 'sharingan', accent: '' });
+  const { context, worker } = await launch({ record: true });
   await installFakeApi(worker, 1100);
+  await setSettings(worker, SHARINGAN);
   const page = context.pages()[0] ?? (await context.newPage());
   await page.goto(DEMO_URL);
   await page.mouse.move(520, 120);
@@ -433,7 +487,7 @@ async function glideTo(page, locator, steps = 20) {
  */
 async function recordInstall() {
   const recorded = (extra) => ({
-    channel: 'chromium',
+    ...BROWSER,
     viewport: VIEWPORT,
     recordVideo: { dir: videoDir, size: VIEWPORT },
     ...extra,
@@ -502,53 +556,327 @@ async function recordInstall() {
   return [first, second];
 }
 
-async function screenshots() {
-  const { context, worker } = await launch(false);
-  await installFakeApi(worker, 0);
+/** A saved list as built up during an investigation. */
+function seedSavedList(worker) {
+  const at = Date.now();
+  const saved = (value, type, verdict, country, summary, minutesAgo) => ({
+    value,
+    type,
+    verdict,
+    country,
+    summary,
+    savedAt: at - minutesAgo * 60_000,
+  });
+  return worker.evaluate(
+    (list) => chrome.storage.local.set({ 'savedList.v1': list }),
+    [
+      saved(
+        '185.220.101.4',
+        'ipv4',
+        'malicious',
+        '🇩🇪 Germany (DE)',
+        'AbuseIPDB: Malicious 100% · VirusTotal: Malicious 14 / 94',
+        2,
+      ),
+      saved(PHISH_DOMAIN, 'domain', 'malicious', '', 'VirusTotal: Malicious 9 / 94', 6),
+      saved(
+        '45.155.205.233',
+        'ipv4',
+        'malicious',
+        '🇷🇺 Russia (RU)',
+        'AbuseIPDB: Malicious 96% · VirusTotal: Malicious 9 / 94',
+        9,
+      ),
+      saved(
+        '275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f',
+        'sha256',
+        'malicious',
+        '',
+        'VirusTotal: Malicious 62 / 72',
+        14,
+      ),
+      saved(
+        '103.145.13.70',
+        'ipv4',
+        'malicious',
+        '🇻🇳 Vietnam (VN)',
+        'AbuseIPDB: Malicious 88% · VirusTotal: Malicious 6 / 94',
+        25,
+      ),
+      saved(
+        '2a03:2880:f12f:83:face:b00c:0:25de',
+        'ipv6',
+        'clean',
+        '🇺🇸 United States (US)',
+        'AbuseIPDB: Clean 0% · VirusTotal: Clean 0 / 94',
+        44,
+      ),
+    ],
+  );
+}
+
+/** A framed picture of each feature, the banner and the themes strip. */
+async function pictures() {
+  const { context, worker } = await launch({ viewport: SCENE, scale: SCALE });
   const page = context.pages()[0] ?? (await context.newPage());
   const card = page.locator('x-4ntl-card .card');
-  const shots = [
-    ['card-light.png', 'light', { theme: 'light', accent: '' }],
-    ['card-dark.png', 'dark', { theme: 'dark', accent: '' }],
-    ['card-sharingan.png', 'dark', { theme: 'sharingan', accent: '' }],
-    ['card-sharingan-violet.png', 'dark', { theme: 'sharingan', accent: '#8b5cf6' }],
-  ];
-  for (const [file, scheme, appearance] of shots) {
-    await setSettings(worker, appearance);
+  const verdict = (provider) =>
+    card.locator(`[data-provider="${provider}"][data-verdict]`).waitFor();
+  const extensionPage = (file) => `chrome-extension://${new URL(worker.url()).host}/${file}`;
+
+  // urlscan.io pictures a page with a screenshot: take one of the made-up phishing page.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.setContent(PHISH_PAGE);
+  const phish = (await page.screenshot({ scale: 'css' })).toString('base64');
+  await page.setViewportSize(SCENE);
+  await installFakeApi(worker, 0, [...ROUTES, ['https://urlscan.io/screenshots/', { png: phish }]]);
+  await setSettings(worker, SHARINGAN);
+  await libraryReady(worker);
+
+  /** Opens a demo page with 4NTL's card already in it, so it opens where you right-click. */
+  const open = async (pathname, scheme = 'light') => {
+    const url = new URL(pathname, DEMO_URL).href;
     await page.emulateMedia({ colorScheme: scheme });
-    await page.goto(DEMO_URL);
-    await page.locator('#ip').selectText();
-    await menuClick(worker, '185.220.101.4', 'all');
-    await card.locator('[data-provider="virustotal"][data-verdict]').waitFor();
-    await pause(page, 300);
-    await card.screenshot({ path: path.join(media, file) });
+    await page.goto(url);
+    await hook(worker, 'simulateMenuClick', url, '8.8.8.8', 'virustotal');
+    await card.waitFor();
     await page.keyboard.press('Escape');
+    await card.waitFor({ state: 'hidden' });
+    return url;
+  };
+  /** Right-clicks like a person: the card opens beside that point. */
+  const rightClick = async ({ x, y }, keepMenu = false) => {
+    await page.mouse.move(x, y, { steps: 4 });
+    await page.mouse.click(x, y, { button: 'right' });
+    if (!keepMenu) await page.evaluate(() => window.closeMenu());
+  };
+  /** Selects an element's text; returns the end of the selection, where you'd right-click. */
+  const select = async (selector) => {
+    await page.locator(selector).selectText();
+    return page.evaluate(() => {
+      const rects = getSelection().getRangeAt(0).getClientRects();
+      const last = rects[rects.length - 1];
+      return { x: last.right - 6, y: last.top + last.height / 2 };
+    });
+  };
+  const centre = async (selector) => {
+    const box = await page.locator(selector).boundingBox();
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  };
+  const lookUp = async (pathname, selector, text, scheme) => {
+    const url = await open(pathname, scheme);
+    await rightClick(await select(selector));
+    await hook(worker, 'simulateMenuClick', url, text, 'all');
+    return url;
+  };
+
+  const studio = await context.newPage();
+  const render = async (html, file, size, fullPage = false) => {
+    await studio.setViewportSize(size);
+    await studio.setContent(html);
+    await studio.evaluate(() => document.fonts.ready);
+    await studio.screenshot({ path: path.join(media, file), fullPage });
+  };
+
+  const INCIDENT = 'soc.example/incidents/2026-1027';
+  const MAIL = 'mail.example/inbox/48213';
+  let heroCard;
+  const scenes = [
+    {
+      file: 'menu.png',
+      label: 'One menu entry',
+      hint: 'select · right-click · 4NTL',
+      url: INCIDENT,
+      async show() {
+        await open('/');
+        await rightClick(await select('#logip'), true);
+        const ntl = await centre('#ntl');
+        await page.mouse.move(ntl.x, ntl.y, { steps: 4 });
+        const item = await page.locator('#sub [data-scope="all"]').boundingBox();
+        await page.mouse.move(item.x + 10, ntl.y, { steps: 4 });
+        await page.mouse.move(item.x + 70, item.y + item.height / 2, { steps: 4 });
+      },
+    },
+    {
+      file: 'lookup.png',
+      label: 'Right-click lookup',
+      hint: 'AbuseIPDB + VirusTotal, beside your cursor',
+      url: INCIDENT,
+      async show() {
+        await lookUp('/', '#ip', '185.220.101.4');
+        await verdict('abuseipdb');
+        await verdict('virustotal');
+        await pause(page, 300);
+        heroCard = await card.screenshot();
+      },
+    },
+    {
+      file: 'picker.png',
+      label: 'Reads analyst text',
+      hint: 'defanged · ip:port · key=value · pick one',
+      url: 'siem.example/search?q=host%3DWS-0442',
+      async show() {
+        await lookUp('/siem', '#raw', SIEM_LOG, 'dark');
+        await card.locator('.choice').first().waitFor();
+      },
+    },
+    {
+      file: 'link.png',
+      label: 'Check any link',
+      hint: 'Safe Links and other wrappers unwrapped',
+      url: MAIL,
+      width: 460,
+      async show() {
+        const url = await open('/mail');
+        await rightClick(await centre('#wrapped'));
+        const href = await page.locator('#wrapped').evaluate((a) => a.href);
+        await hook(worker, 'simulateLinkClick', url, href);
+        await verdict('virustotal');
+      },
+    },
+    {
+      file: 'button.png',
+      label: 'JavaScript-only buttons',
+      hint: 'caught when clicked, never opened',
+      url: MAIL,
+      width: 460,
+      async show() {
+        const url = await open('/mail');
+        await rightClick(await centre('#verify'));
+        await hook(worker, 'simulateLinkClick', url, `${url}#`);
+        await card.getByText('Click it to check where it goes').waitFor();
+        await page.locator('#verify').click();
+        await verdict('virustotal');
+      },
+    },
+    {
+      file: 'urlscan.png',
+      label: 'urlscan.io on request',
+      hint: 'latest scan and a picture of the page, no visit',
+      url: MAIL,
+      width: 460,
+      async show() {
+        await lookUp('/mail', '#sender', PHISH_DOMAIN);
+        const section = card.locator('[data-provider="urlscan"]');
+        await section.getByRole('button', { name: 'Check urlscan.io' }).click();
+        await section.locator('a.shot canvas').waitFor();
+        // The card scrolls inside: show all of the urlscan.io part (brand, final URL, IP…).
+        await section.evaluate((el) => el.scrollIntoView({ block: 'end' }));
+        await page.mouse.move(...Object.values(await select('#sender')), { steps: 4 });
+      },
+    },
+    {
+      file: 'processes.png',
+      label: 'Windows processes',
+      hint: 'LOLBAS · LOLDrivers · HijackLibs · EchoTrail',
+      url: 'edr.example/alerts/8841',
+      async show() {
+        await lookUp('/edr', '#proc', 'rundll32.exe', 'dark');
+        await card.locator('[data-provider="echotrail"] .headline-value').waitFor();
+        await card.locator('[data-provider="library"] .pill').first().waitFor();
+      },
+    },
+    {
+      file: 'typing.png',
+      label: 'Type or paste',
+      hint: 'right-click anywhere, or the toolbar icon',
+      url: INCIDENT,
+      async show() {
+        const url = await open('/');
+        await rightClick({ x: 330, y: 480 }); // empty space
+        await hook(worker, 'simulateAskClick', url);
+        await card.locator('.ask-input').waitFor();
+        await page.keyboard.type('45.155.205[.]233');
+      },
+    },
+    {
+      file: 'copy.png',
+      label: 'Copy · save',
+      hint: 'the indicator, the card as a picture, or the details',
+      url: INCIDENT,
+      async show() {
+        await lookUp('/', '#ip', '185.220.101.4', 'dark');
+        await verdict('virustotal');
+        await card.getByRole('button', { name: 'Save to list' }).click();
+        await card.getByRole('button', { name: 'Copy…' }).click();
+      },
+    },
+    {
+      file: 'list.png',
+      label: 'Saved list',
+      hint: 'filter · copy indicators · download CSV',
+      url: '4NTL · Saved list',
+      async show() {
+        await seedSavedList(worker);
+        await page.emulateMedia({ colorScheme: 'dark' });
+        await page.goto(extensionPage('list.html'));
+        await page.locator('#rows tr').nth(5).waitFor();
+      },
+    },
+    {
+      file: 'settings.png',
+      label: 'Settings',
+      hint: 'keys stay in your browser · Test checks each one',
+      url: '4NTL · Settings',
+      async show() {
+        await page.goto(extensionPage('options.html'));
+        await page.locator('#key-virustotal').waitFor();
+      },
+    },
+  ];
+  const size = { width: SCENE.width + 120, height: SCENE.height + 144 };
+  for (const scene of scenes) {
+    // In front, or the card's fade-in waits for the next frame and is pictured half-done.
+    await page.bringToFront();
+    await setSettings(worker, SHARINGAN, scene.width);
+    await scene.show();
+    await pause(page, 300);
+    await render(frame({ ...scene, ...SCENE, shot: await page.screenshot() }), scene.file, size);
+    console.log(`Wrote docs/media/${scene.file}.`);
   }
 
-  await setSettings(worker, { theme: 'sharingan', accent: '' });
-  await page.goto(DEMO_URL);
-  await page.locator('#log').selectText();
-  await menuClick(worker, LOG_LINE, 'all');
-  await card.locator('.choice').first().waitFor();
-  await pause(page, 300);
-  await card.screenshot({ path: path.join(media, 'card-choose.png') });
+  const looks = [
+    ['Light', 'light', { theme: 'light', accent: '' }],
+    ['Dark', 'dark', { theme: 'dark', accent: '' }],
+    ['Sharingan', 'dark', { theme: 'sharingan', accent: '' }],
+    ['Any accent', 'dark', { theme: 'sharingan', accent: '#8b5cf6' }],
+  ];
+  const cards = [];
+  await page.bringToFront();
+  for (const [name, scheme, appearance] of looks) {
+    await setSettings(worker, appearance);
+    await lookUp('/', '#ip', '185.220.101.4', scheme);
+    await verdict('abuseipdb');
+    await verdict('virustotal');
+    await pause(page, 300);
+    cards.push({ name, shot: await card.screenshot() });
+  }
+  await render(themes(cards), 'themes.png', { width: 1200, height: 600 }, true);
 
-  const options = await context.newPage();
-  await options.setViewportSize({ width: 820, height: 1400 });
-  await options.goto(`chrome-extension://${new URL(worker.url()).host}/options.html`);
-  await options.locator('#preview [data-verdict]').first().waitFor();
-  await options.locator('section[aria-labelledby="look-title"]').screenshot({
-    path: path.join(media, 'settings-appearance.png'),
-  });
+  const logo = path.join(root, '.cache', 'logo');
+  execFileSync(process.execPath, [
+    path.join(root, 'scripts', 'make-icons.mjs'),
+    logo,
+    '--svg',
+    '128',
+  ]);
+  const eye = await readFile(path.join(logo, 'icon-128.svg'), 'utf8');
+  await render(hero({ eye, card: heroCard }), 'hero.png', { width: 1280, height: 440 });
   await context.close();
 }
 
 await mkdir(media, { recursive: true });
+if (want('pictures')) {
+  await pictures();
+  console.log('Pictures written to docs/media.');
+}
 await rm(videoDir, { recursive: true, force: true });
-await screenshots();
-console.log('Screenshots written to docs/media.');
-const gifs = { 'demo.gif': [await recordWalkthrough()], 'install.gif': await recordInstall() };
-for (const [file, clips] of Object.entries(gifs)) {
+for (const [file, record] of [
+  ['demo.gif', async () => [await recordWalkthrough()]],
+  ['install.gif', recordInstall],
+]) {
+  if (!want(file)) continue;
+  const clips = await record();
   try {
     toGif(clips, path.join(media, file));
     console.log(`Wrote docs/media/${file}.`);

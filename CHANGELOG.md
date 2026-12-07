@@ -6,6 +6,23 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **New README.** A banner and a picture of every feature (right-click menu,
+  result card, log-line picker, links, JavaScript-only buttons, urlscan.io,
+  Windows processes, typing box, copy, saved list, themes, settings), in the
+  4N look. `npm run demo` draws them from the real extension on made-up pages
+  and data (fictional Contoso Bank, `.example` domains), so anyone can
+  regenerate them; `E2E_BROWSER` picks the browser, and
+  `node scripts/demo.mjs pictures` makes only the pictures.
+- The walkthrough GIF and the demo page's right-click menu show 4NTL's real
+  menu entries.
+
+### Fixed
+
+- The local library's headline counts read "1 abuse technique", "1 known bad
+  driver file" and so on, not "1 abuse techniques".
+
 ## [0.17.2] - 2026-12-08
 
 ### Changed
