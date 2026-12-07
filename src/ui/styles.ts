@@ -197,7 +197,7 @@ export const CARD_CSS = /* css */ `
 .v-clean .gauge-fill { background: var(--clean); }
 
 .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
-.tag { font-size: 11px; padding: 1px 6px; border-radius: 4px; background: var(--subtle); }
+.tag { font-size: 11px; padding: 1px 6px; border-radius: 4px; background: var(--subtle); overflow-wrap: anywhere; }
 
 .facts { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 8px 0 0; font-size: 12px; }
 .facts dt { color: var(--muted); white-space: nowrap; }

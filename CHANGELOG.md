@@ -6,6 +6,53 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **Faster urlscan.io checks.** The page's picture now downloads alongside the
+  scan's result instead of after it, which saves its download time (0.1–0.8 s
+  measured).
+- **Less work per picture.** urlscan.io's PNG is usually the smaller file, so a
+  small one (most pages) is kept without also trying a JPEG: about 40 ms and
+  10 MB less per picture.
+- Pictures, card copies and the flag font are decoded about 3× faster in the
+  page.
+
+### Fixed
+
+- **urlscan.io shows the right scan.** It looks for scans of the domain or URL
+  itself first. Before, it could show a scan of an unrelated site that only
+  redirected there, with that site's verdict. When the scanned URL differs from
+  the final one, the card now shows both.
+- **Sharper, lighter urlscan.io picture.** urlscan.io's own lossless PNG is kept
+  when it is the smaller file, as it is for most pages: about 140 KB in the cache
+  instead of 380 KB.
+- **Results stay cached.** Once the browser's session storage was full (about 25
+  urlscan.io pictures), nothing more was cached until the browser restarted. The
+  oldest results now make room.
+- **Long scans finish.** Chrome can stop the extension's background after 30 s of
+  waiting, so a slow **Scan now** could end with "Lost contact with the
+  extension". It now stays up until the answer is in.
+- Very long brand or category names no longer spill out of the card.
+- An unexpected failure in the background now ends in a "Something went wrong"
+  message instead of a card that waits until it gives up.
+- The extension's description names all its sources.
+
+### Security
+
+- API requests no longer follow redirects. A redirect (from a proxy or sign-in
+  page, say) would have carried the VirusTotal, AbuseIPDB or urlscan.io key
+  header to wherever it pointed; now the card says what happened and the key
+  stays put.
+- Development tools updated: `npm audit` reported 11 advisories (1 critical,
+  1 high), all in build and test tools, none in the extension itself.
+- Builds on GitHub pin each action to an exact commit, and the checkout no
+  longer leaves its token where dependency install scripts can read it.
+
+- Invisible direction-override and zero-width characters are removed from
+  selections and from what the services send, so text can't be made to read
+  backwards (a name ending in `gnp.exe` shown as `exe.png`) or hide an indicator.
+- urlscan.io scan IDs are checked before they go into a request or a link.
+
 ## [0.17.1] - 2026-12-04
 
 ### Fixed

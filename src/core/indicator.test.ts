@@ -61,6 +61,20 @@ describe('defanged indicators look up without refanging by hand', () => {
   });
 });
 
+describe('invisible characters in a selection', () => {
+  const zwsp = String.fromCharCode(0x200b);
+  const rlo = String.fromCharCode(0x202e);
+  it('a zero-width space no longer hides a domain', () => {
+    expect(parseIndicator(`evil${zwsp}.com`)).toEqual({ type: 'domain', value: 'evil.com' });
+  });
+  it('a direction override (shows …/gnp.exe as …/exe.png) is dropped from the URL', () => {
+    expect(parseIndicator(`https://evil.com/invoice${rlo}gnp.exe`)).toEqual({
+      type: 'url',
+      value: 'https://evil.com/invoicegnp.exe',
+    });
+  });
+});
+
 describe('process names (EchoTrail on)', () => {
   const on = { processes: true };
 

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fakeFetch, jsonResponse, NOW, providerContext } from '../../tests/helpers';
 import type { Indicator } from '../core/indicator';
 import { LookupError } from '../core/errors';
-import { POLL, searchQuery, toReport, urlscan, verdictFor } from './urlscan';
+import { POLL, searchQueries, toReport, urlscan, verdictFor } from './urlscan';
 
 const UUID = '0b2c6e57-1111-4c4e-9f0a-2d3c4b5a6f70';
 const URL_IOC: Indicator = { type: 'url', value: 'https://evil.example/login?a="b"' };
@@ -45,11 +45,15 @@ describe('urlscan.io', () => {
     expect([...urlscan.supports]).toEqual(['domain', 'url']);
   });
 
-  it('searches past scans of the exact address, quotes escaped', () => {
-    expect(searchQuery(URL_IOC)).toBe(
-      'task.url:"https://evil.example/login?a=\\"b\\"" OR page.url:"https://evil.example/login?a=\\"b\\""',
-    );
-    expect(searchQuery(DOMAIN)).toBe('page.domain:"evil.example" OR task.domain:"evil.example"');
+  it('searches scans of the address itself first, then scans that ended up there; quotes escaped', () => {
+    expect(searchQueries(URL_IOC)).toEqual([
+      'task.url:"https://evil.example/login?a=\\"b\\""',
+      'page.url:"https://evil.example/login?a=\\"b\\""',
+    ]);
+    expect(searchQueries(DOMAIN)).toEqual([
+      'task.domain:"evil.example"',
+      'page.domain:"evil.example"',
+    ]);
   });
 
   it('a past scan: search, then its result; nothing is submitted', async () => {
@@ -90,7 +94,50 @@ describe('urlscan.io', () => {
     const report = await urlscan.lookup(URL_IOC, providerContext(fetch));
     expect(report).toMatchObject({ verdict: 'unknown', pill: 'Not scanned', action: 'Scan now' });
     expect(report.note).toContain('unlisted');
+    expect(fetch).toHaveBeenCalledTimes(2); // its own scans, then redirects to it
+  });
+
+  it('no scan of the domain itself: one that ended up there, with the URL that was scanned', async () => {
+    const fetch = fakeFetch((url) =>
+      url.includes('task.domain')
+        ? jsonResponse(200, { results: [], total: 0 })
+        : url.includes('/search/')
+          ? jsonResponse(200, { results: [{ task: { uuid: UUID } }], total: 1 })
+          : url.includes('/result/')
+            ? jsonResponse(200, {
+                ...RESULT,
+                task: { ...RESULT.task, url: 'http://redirector.example/x' },
+              })
+            : new Response(null, { status: 404 }),
+    );
+    const report = await urlscan.lookup(DOMAIN, providerContext(fetch));
+    expect(fetch.mock.calls.map(([url]) => decodeURIComponent(String(url)))).toEqual([
+      expect.stringContaining('q=task.domain:"evil.example"'),
+      expect.stringContaining('q=page.domain:"evil.example"'),
+      `https://urlscan.io/api/v1/result/${UUID}/`,
+      `https://urlscan.io/screenshots/${UUID}.png`,
+    ]);
+    expect(report.facts).toContainEqual({
+      label: 'Scanned URL',
+      value: 'http://redirector.example/x',
+    });
+  });
+
+  it('a scan id that is not a UUID is never used in a request or a link', async () => {
+    const fetch = fakeFetch(() =>
+      jsonResponse(200, { results: [{ task: { uuid: '../../user/quotas/' } }] }),
+    );
+    await expect(urlscan.lookup(DOMAIN, providerContext(fetch))).rejects.toMatchObject({
+      code: 'bad_response',
+    });
     expect(fetch).toHaveBeenCalledTimes(1);
+    expect(() => toReport({ ...RESULT, task: { uuid: 'x/../../evil' } }, NOW)).toThrow(LookupError);
+  });
+
+  it('text that would read backwards (direction overrides) is shown as it is stored', () => {
+    const rlo = String.fromCharCode(0x202e);
+    const report = toReport({ ...RESULT, page: { title: `invoice${rlo}gnp.exe` } }, NOW);
+    expect(report.facts).toContainEqual({ label: 'Page title', value: 'invoicegnp.exe' });
   });
 
   it('Scan now: an unlisted scan, polled until it is ready', async () => {
@@ -158,8 +205,32 @@ describe('urlscan.io', () => {
     expect(() => toReport({ page: {} }, NOW)).toThrow(LookupError);
   });
 
-  it('adds a full-size picture of the page when the screenshot can be read', async () => {
+  it('fetches the picture while the result is still on its way', async () => {
+    let answer: (response: Response) => void = () => undefined;
+    const fetch = fakeFetch((url) =>
+      url.includes('/search/')
+        ? jsonResponse(200, { results: [{ task: { uuid: UUID } }] })
+        : url.includes('/result/')
+          ? new Promise<Response>((resolve) => {
+              answer = resolve;
+            })
+          : new Response(null, { status: 404 }),
+    );
+    const lookup = urlscan.lookup(DOMAIN, providerContext(fetch));
+    await vi.waitFor(() => {
+      expect(fetch.mock.calls.map(([url]) => String(url))).toContain(
+        `https://urlscan.io/screenshots/${UUID}.png`,
+      );
+    });
+    answer(jsonResponse(200, RESULT));
+    expect((await lookup).verdict).toBe('malicious');
+  });
+
+  it('adds a full-size picture of the page: urlscan.io’s PNG when smaller, else a JPEG', async () => {
     const drawImage = vi.fn();
+    const convertToBlob = vi.fn(() =>
+      Promise.resolve(new Blob([new Uint8Array([1, 2, 3])], { type: 'image/jpeg' })),
+    );
     vi.stubGlobal(
       'createImageBitmap',
       vi.fn(() => Promise.resolve({ width: 1280, height: 1024, close: vi.fn() })),
@@ -174,9 +245,7 @@ describe('urlscan.io', () => {
         getContext() {
           return { drawImage };
         }
-        convertToBlob() {
-          return Promise.resolve(new Blob([new Uint8Array([1, 2, 3])], { type: 'image/jpeg' }));
-        }
+        convertToBlob = convertToBlob;
       },
     );
     const fetch = fakeFetch((url) =>
@@ -195,6 +264,28 @@ describe('urlscan.io', () => {
     expect(drawImage).toHaveBeenCalledWith(expect.anything(), 0, 0, 1280, 1024);
     const shot = fetch.mock.calls.find(([url]) => String(url).includes('/screenshots/'));
     expect(shot?.[1]).toMatchObject({ credentials: 'omit' });
+
+    // urlscan.io's PNG (most pages are small ones): kept as it is, lossless, and a small
+    // one isn't even re-encoded; a big one only if the JPEG comes out smaller.
+    const pngOf = (bytes: number) =>
+      fakeFetch((url) =>
+        url.includes('/search/')
+          ? jsonResponse(200, { results: [{ _id: UUID }] })
+          : url.includes('/screenshots/')
+            ? new Response(new Uint8Array(bytes).fill(9), {
+                status: 200,
+                headers: { 'content-type': 'image/png' },
+              })
+            : jsonResponse(200, RESULT),
+      );
+    convertToBlob.mockClear();
+    expect((await urlscan.lookup(DOMAIN, providerContext(pngOf(1)))).image?.src).toBe(
+      'data:image/png;base64,CQ==',
+    );
+    expect(convertToBlob).not.toHaveBeenCalled();
+    const big = await urlscan.lookup(DOMAIN, providerContext(pngOf(300 * 1024)));
+    expect(convertToBlob).toHaveBeenCalledTimes(1);
+    expect(big.image?.src).toBe('data:image/jpeg;base64,AQID');
   });
 
   it('checks a key against the quota endpoint', async () => {

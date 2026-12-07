@@ -1,4 +1,5 @@
 /** Stateless DOM rendering for the card's pieces. All event wiring comes in as callbacks. */
+import { fromBase64 } from '../core/base64';
 import { formatAgo } from '../core/format';
 import { INDICATOR_LABELS, type Indicator } from '../core/indicator';
 import { FREE_EDITION_URL, PRICE, SUPPORT_URL } from '../core/license';
@@ -216,13 +217,14 @@ function lists(items: readonly ReportList[]): HTMLElement {
  * page's image policy (CSP), a canvas isn't. A click opens the full-size image.
  */
 function picture(image: NonNullable<Report['image']>): HTMLElement | null {
-  const comma = image.src.indexOf(',');
-  if (!image.src.startsWith('data:image/jpeg;base64,') || comma < 0) return null;
+  const type = /^data:(image\/(?:jpeg|png));base64,/.exec(image.src)?.[1];
+  if (!type) return null;
   const canvas = h('canvas', { attrs: { role: 'img', 'aria-label': image.alt } });
   void (async () => {
     try {
-      const bytes = Uint8Array.from(atob(image.src.slice(comma + 1)), (c) => c.charCodeAt(0));
-      const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/jpeg' }));
+      const data = image.src.slice(image.src.indexOf(',') + 1);
+      const bytes = fromBase64(data);
+      const bitmap = await createImageBitmap(new Blob([bytes], { type }));
       canvas.width = bitmap.width;
       canvas.height = bitmap.height;
       canvas.getContext('2d')?.drawImage(bitmap, 0, 0);

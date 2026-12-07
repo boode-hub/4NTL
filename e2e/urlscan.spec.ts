@@ -37,7 +37,10 @@ test.beforeEach(async ({ page, api }) => {
         },
       ],
     },
-    { prefix: 'https://urlscan.io/screenshots/', responses: [{ status: 200, bytes: PNG }] },
+    {
+      prefix: 'https://urlscan.io/screenshots/',
+      responses: [{ status: 200, bytes: PNG, headers: { 'content-type': 'image/png' } }],
+    },
   ]);
   await page.goto(PAGE_URL);
 });
@@ -75,4 +78,123 @@ test('without a key: no urlscan.io button', async ({ page, settings, menuClick }
   await menuClick('evil.example', 'all');
   await expect(card(page).locator('[data-provider="virustotal"][data-verdict]')).toBeVisible();
   await expect(card(page).locator('[data-provider="urlscan"]')).toHaveCount(0);
+});
+
+test('hostile text from urlscan.io stays text, never reads backwards, never spills out', async ({
+  page,
+  settings,
+  menuClick,
+  api,
+}) => {
+  const rlo = String.fromCharCode(0x202e); // shows "invoice‹rlo›gnp.exe" as "invoiceexe.png"
+  await api.routes([
+    {
+      prefix: 'https://www.virustotal.com/',
+      responses: [{ status: 200, body: fixture('virustotal/domain.json') }],
+    },
+    {
+      prefix: 'https://urlscan.io/api/v1/search/',
+      responses: [{ status: 200, body: { results: [{ task: { uuid: UUID } }] } }],
+    },
+    {
+      prefix: 'https://urlscan.io/api/v1/result/',
+      responses: [
+        {
+          status: 200,
+          body: {
+            task: { uuid: UUID, url: 'http://redirector.example/' },
+            page: {
+              url: `https://evil.example/${'A'.repeat(3000)}`,
+              title: `<img src=x onerror="document.title='pwned'">invoice${rlo}gnp.exe`,
+            },
+            verdicts: { overall: { malicious: true, brands: [{ name: 'B'.repeat(400) }] } },
+          },
+        },
+      ],
+    },
+    {
+      prefix: 'https://urlscan.io/screenshots/',
+      responses: [{ status: 200, bytes: btoa('<html>not an image</html>') }],
+    },
+  ]);
+  await settings({ apiKeys: { virustotal: VT_KEY, abuseipdb: ABUSE_KEY, urlscan: URLSCAN_KEY } });
+  await menuClick('evil.example', 'all');
+  const section = card(page).locator('[data-provider="urlscan"]');
+  await section.getByRole('button', { name: 'Check urlscan.io' }).click();
+  await expect(section).toHaveAttribute('data-verdict', 'malicious');
+  await expect(section).toContainText('invoicegnp.exe');
+  await expect(section).toContainText('http://redirector.example/'); // the URL that was scanned
+  await expect(section.locator('canvas')).toHaveCount(0); // not an image: no blank box
+  expect(await page.title()).not.toBe('pwned');
+  const width = await card(page).evaluate((el) => el.scrollWidth - el.clientWidth);
+  expect(width).toBeLessThanOrEqual(1);
+});
+
+test('Scan now: waits while urlscan.io scans, then shows it; the next card reuses it', async ({
+  page,
+  settings,
+  menuClick,
+  api,
+}) => {
+  test.setTimeout(60_000); // urlscan.io gets 10 s before the first look
+  await api.routes([
+    {
+      prefix: 'https://www.virustotal.com/',
+      responses: [{ status: 200, body: fixture('virustotal/domain.json') }],
+    },
+    {
+      prefix: 'https://urlscan.io/api/v1/search/',
+      responses: [{ status: 200, body: { results: [] } }],
+    },
+    {
+      prefix: 'https://urlscan.io/api/v1/scan/',
+      responses: [{ status: 200, body: { uuid: UUID } }],
+    },
+    {
+      prefix: 'https://urlscan.io/api/v1/result/',
+      responses: [
+        { status: 404, body: {} },
+        {
+          status: 200,
+          body: { task: { uuid: UUID }, page: {}, verdicts: { overall: { malicious: true } } },
+        },
+      ],
+    },
+    { prefix: 'https://urlscan.io/screenshots/', responses: [{ status: 404 }] },
+  ]);
+  await settings({ apiKeys: { virustotal: VT_KEY, abuseipdb: ABUSE_KEY, urlscan: URLSCAN_KEY } });
+  await menuClick('evil.example', 'all');
+  const section = card(page).locator('[data-provider="urlscan"]');
+  await section.getByRole('button', { name: 'Check urlscan.io' }).click();
+  await expect(section.locator('.pill')).toHaveText('Not scanned');
+  await section.getByRole('button', { name: 'Scan now' }).click();
+  await expect(section).toHaveAttribute('data-verdict', 'malicious', { timeout: 30_000 });
+  expect((await api.calls()).filter((call) => call.url.endsWith('/scan/'))).toHaveLength(1);
+
+  const before = (await api.calls()).length;
+  await page.keyboard.press('Escape');
+  await menuClick('evil.example', 'all');
+  const next = card(page).locator('[data-provider="urlscan"]');
+  await next.getByRole('button', { name: 'Check urlscan.io' }).click();
+  await expect(next).toHaveAttribute('data-verdict', 'malicious');
+  const later = (await api.calls()).slice(before);
+  expect(later.some((call) => call.url.includes('urlscan.io'))).toBe(false);
+});
+
+test('in the result window (pages that cannot host the card) the button is there too', async ({
+  context,
+  extensionId,
+  settings,
+}) => {
+  await settings({ apiKeys: { virustotal: VT_KEY, abuseipdb: ABUSE_KEY, urlscan: URLSCAN_KEY } });
+  const view = {
+    kind: 'lookup',
+    indicator: { type: 'domain', value: 'evil.example' },
+    providers: [{ id: 'urlscan', name: 'urlscan.io', onDemand: true }],
+  };
+  const popup = await context.newPage();
+  await popup.goto(
+    `chrome-extension://${extensionId}/result.html#${encodeURIComponent(JSON.stringify(view))}`,
+  );
+  await expect(popup.getByRole('button', { name: 'Check urlscan.io' })).toBeVisible();
 });

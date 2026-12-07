@@ -14,8 +14,11 @@ export function num(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 }
 
+/** Invisible direction overrides (U+202E…) can make text read backwards: `gnp.exe` shown as `exe.png`. */
+const BIDI_CONTROLS = /[\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
+
 export function str(value: unknown): string {
-  return typeof value === 'string' ? value.trim() : '';
+  return typeof value === 'string' ? value.replace(BIDI_CONTROLS, '').trim() : '';
 }
 
 const MAX_FACT_LENGTH = 160;

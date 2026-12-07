@@ -32,6 +32,20 @@ describe('getJson', () => {
     });
   });
 
+  it('never follows a redirect, which would carry the API key elsewhere', async () => {
+    // What fetch returns for a redirect with redirect: 'manual'.
+    const redirect = Object.defineProperties(new Response(null), {
+      type: { value: 'opaqueredirect' },
+      status: { value: 0 },
+    });
+    const fetch = fakeFetch(() => redirect);
+    await expect(getJson('https://svc/x', options(fetch))).rejects.toMatchObject({
+      code: 'bad_response',
+      message: expect.stringContaining("your API key wasn't sent there") as unknown,
+    });
+    expect(fetch.mock.calls[0]?.[1]).toMatchObject({ redirect: 'manual' });
+  });
+
   it('rejects non-JSON success bodies', async () => {
     const fetch = fakeFetch(() => new Response('<html>captive portal</html>', { status: 200 }));
     await expect(getJson('https://svc/x', options(fetch))).rejects.toMatchObject({

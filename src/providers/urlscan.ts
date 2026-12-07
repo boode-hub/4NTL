@@ -21,10 +21,12 @@ const SUPPORTED: ReadonlySet<IndicatorType> = new Set(['domain', 'url']);
 
 /** A scan takes ~10–30 s: first look after 10 s, then every 3 s, for up to ~70 s. */
 export const POLL = { firstMs: 10_000, everyMs: 3_000, tries: 20 } as const;
-/** The picture in the card: wide enough to read, small enough to cache. */
-// Full size (urlscan.io shoots 1280 px wide), so the picture stays sharp when zoomed in.
-// ponytail: ~200-400 KB per picture in the 10 MB session cache; shrink if it fills.
+/** Full size (urlscan.io shoots 1600 × 1200), so the picture stays sharp when zoomed in. */
 const MAX_WIDTH = 1600;
+/** A PNG up to this size beats any JPEG of the page (measured: 35 KB vs 88, 184 KB vs 282). */
+const TRY_JPEG_ABOVE = 256 * 1024;
+/** Scan ids are UUIDs; nothing else from the API goes into a request or a link. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const sleep = (ms: number) =>
   new Promise<void>((resolve) => {
@@ -40,12 +42,16 @@ function quoted(indicator: Indicator): string {
   return `"${indicator.value.replace(/["\\]/g, '\\$&')}"`;
 }
 
-/** Past scans of exactly this address (or of this domain's pages), newest first. */
-export function searchQuery(indicator: Indicator): string {
+/**
+ * Scans of exactly this address first; only if there are none, scans of other
+ * URLs that ended up there. Their verdict may be about the other URL, so the
+ * card shows which URL was scanned.
+ */
+export function searchQueries(indicator: Indicator): readonly [string, string] {
   const value = quoted(indicator);
   return indicator.type === 'domain'
-    ? `page.domain:${value} OR task.domain:${value}`
-    : `task.url:${value} OR page.url:${value}`;
+    ? [`task.domain:${value}`, `page.domain:${value}`]
+    : [`task.url:${value}`, `page.url:${value}`];
 }
 
 function detail(body: unknown): string | undefined {
@@ -79,18 +85,17 @@ export function toReport(body: unknown, nowMs: number): Report {
   const task = obj(b.task);
   const page = obj(b.page);
   const overall = obj(obj(b.verdicts).overall);
-  const uuid = str(task.uuid);
-  if (!uuid) throw new LookupError('bad_response', `${NAME} sent a response 4NTL couldn't read.`);
+  const uuid = scanId(task.uuid);
   const verdict = verdictFor(overall);
   const time = Date.parse(str(task.time));
   const names = (value: unknown) =>
     Array.isArray(value)
-      ? value
-          .map((item) => (typeof item === 'string' ? item.trim() : str(obj(item).name)))
-          .filter(Boolean)
+      ? value.map((item) => str(item) || str(obj(item).name)).filter(Boolean)
       : [];
   const brands = names(overall.brands);
   const country = str(page.country);
+  const scanned = str(task.url);
+  const final = str(page.url);
   return {
     verdict,
     ...(verdict === 'unknown' ? { pill: 'Not flagged' } : {}),
@@ -104,7 +109,9 @@ export function toReport(body: unknown, nowMs: number): Report {
     tags: [...brands.map((brand) => `Targets ${brand}`), ...names(overall.categories)].slice(0, 6),
     facts: facts(
       ['Page title', str(page.title) || undefined],
-      ['Final URL', str(page.url) || undefined],
+      // A redirect, or a scan of another URL that ended up here.
+      ['Scanned URL', scanned && scanned !== final ? scanned : undefined],
+      ['Final URL', final || undefined],
       ['IP', str(page.ip) || undefined],
       ['Country', country ? formatCountry(country) : undefined],
       ['Network', [str(page.asn), str(page.asnname)].filter(Boolean).join(' · ') || undefined],
@@ -114,6 +121,14 @@ export function toReport(body: unknown, nowMs: number): Report {
     action: 'Scan again',
     reportUrl: `${SITE}/result/${uuid}/`,
   };
+}
+
+function scanId(value: unknown): string {
+  const uuid = str(value);
+  if (!UUID.test(uuid)) {
+    throw new LookupError('bad_response', `${NAME} sent a response 4NTL couldn't read.`);
+  }
+  return uuid;
 }
 
 /** No past scan: say so, and offer the explicit scan. */
@@ -131,8 +146,12 @@ function notScanned(indicator: Indicator): Report {
   };
 }
 
-/** The page's screenshot as a sharp JPEG. Best effort: no picture is not an error. */
-async function thumbnail(uuid: string, ctx: ProviderContext): Promise<Report['image']> {
+/**
+ * The page's screenshot, as sharp as possible in the least space: urlscan.io's own
+ * PNG (lossless; ~100 KB for most pages), or a JPEG when that is smaller (photo-heavy
+ * pages). Best effort: no picture is not an error.
+ */
+async function screenshot(uuid: string, ctx: ProviderContext): Promise<Report['image']> {
   const url = `${SITE}/screenshots/${uuid}.png`;
   try {
     const response = await ctx.fetch(url, {
@@ -142,18 +161,25 @@ async function thumbnail(uuid: string, ctx: ProviderContext): Promise<Report['im
       signal: AbortSignal.timeout(ctx.timeoutMs),
     });
     if (!response.ok) return undefined;
-    const bitmap = await createImageBitmap(await response.blob());
+    const png = await response.blob();
+    const bitmap = await createImageBitmap(png); // also proves it is an image
     try {
       const scale = Math.min(1, MAX_WIDTH / bitmap.width);
-      const canvas = new OffscreenCanvas(
-        Math.round(bitmap.width * scale),
-        Math.round(bitmap.height * scale),
-      );
-      const context = canvas.getContext('2d');
-      if (!context) return undefined;
-      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-      const jpeg = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.92 });
-      const src = `data:image/jpeg;base64,${base64(new Uint8Array(await jpeg.arrayBuffer()))}`;
+      const keepable = png.type === 'image/png' && scale === 1;
+      let best: Blob = png;
+      // Re-encoding takes ~40 ms and ~10 MB; only big, photo-heavy pictures gain from it.
+      if (!keepable || png.size > TRY_JPEG_ABOVE) {
+        const canvas = new OffscreenCanvas(
+          Math.round(bitmap.width * scale),
+          Math.round(bitmap.height * scale),
+        );
+        const context = canvas.getContext('2d');
+        if (!context) return undefined;
+        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        const jpeg = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.92 });
+        best = keepable && png.size <= jpeg.size ? png : jpeg;
+      }
+      const src = `data:${best.type};base64,${base64(new Uint8Array(await best.arrayBuffer()))}`;
       return { src, url, alt: 'Screenshot of the page, taken by urlscan.io' };
     } finally {
       bitmap.close();
@@ -167,24 +193,33 @@ async function result(uuid: string, ctx: ProviderContext): Promise<JsonResponse>
   return request(`${API}/result/${encodeURIComponent(uuid)}/`, ctx);
 }
 
-async function withPicture(body: unknown, ctx: ProviderContext): Promise<Report> {
+async function withPicture(
+  body: unknown,
+  picture: Promise<Report['image']>,
+  ctx: ProviderContext,
+): Promise<Report> {
   const report = toReport(body, ctx.now());
-  const image = await thumbnail(str(obj(obj(body).task).uuid), ctx);
+  const image = await picture;
   return image ? { ...report, image } : report;
 }
 
 async function search(indicator: Indicator, ctx: ProviderContext): Promise<Report> {
-  const q = encodeURIComponent(searchQuery(indicator));
-  const found = await request(`${API}/search/?q=${q}&size=1`, ctx);
-  if (found.status !== 200) failForStatus(found, NAME, detail(found.body), ctx.now());
-  const [latest] = Array.isArray(obj(found.body).results)
-    ? (obj(found.body).results as unknown[])
-    : [];
-  const uuid = str(obj(obj(latest).task).uuid) || str(obj(latest)._id);
-  if (!uuid) return notScanned(indicator);
-  const scan = await result(uuid, ctx);
-  if (scan.status !== 200) failForStatus(scan, NAME, detail(scan.body), ctx.now());
-  return withPicture(scan.body, ctx);
+  for (const query of searchQueries(indicator)) {
+    const found = await request(`${API}/search/?q=${encodeURIComponent(query)}&size=1`, ctx);
+    if (found.status !== 200) failForStatus(found, NAME, detail(found.body), ctx.now());
+    const [latest] = Array.isArray(obj(found.body).results)
+      ? (obj(found.body).results as unknown[])
+      : [];
+    if (latest === undefined) continue;
+    const uuid = scanId(str(obj(obj(latest).task).uuid) || str(obj(latest)._id));
+    const pending = result(uuid, ctx);
+    // The picture needs only the id: fetch it while the result is on its way.
+    const picture = screenshot(uuid, ctx);
+    const scan = await pending;
+    if (scan.status !== 200) failForStatus(scan, NAME, detail(scan.body), ctx.now());
+    return withPicture(scan.body, picture, ctx);
+  }
+  return notScanned(indicator);
 }
 
 async function scan(indicator: Indicator, ctx: ProviderContext): Promise<Report> {
@@ -193,13 +228,12 @@ async function scan(indicator: Indicator, ctx: ProviderContext): Promise<Report>
     visibility: 'unlisted',
   });
   if (submitted.status !== 200) failForStatus(submitted, NAME, detail(submitted.body), ctx.now());
-  const uuid = str(obj(submitted.body).uuid);
-  if (!uuid) throw new LookupError('bad_response', `${NAME} sent a response 4NTL couldn't read.`);
+  const uuid = scanId(obj(submitted.body).uuid);
   const wait = ctx.wait ?? sleep;
   await wait(POLL.firstMs);
   for (let attempt = 0; attempt < POLL.tries; attempt++) {
     const answer = await result(uuid, ctx);
-    if (answer.status === 200) return withPicture(answer.body, ctx);
+    if (answer.status === 200) return withPicture(answer.body, screenshot(uuid, ctx), ctx);
     // 404: not finished yet.
     if (answer.status !== 404) failForStatus(answer, NAME, detail(answer.body), ctx.now());
     await wait(POLL.everyMs);

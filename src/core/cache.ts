@@ -74,7 +74,16 @@ export class TtlCache<T> {
     if (ttlMs <= 0) return;
     const now = this.#now();
     const entry: Entry<T> = { value, storedAt: now, expiresAt: now + ttlMs };
-    await this.#store.set({ [this.#prefix + key]: entry });
+    const item = { [this.#prefix + key]: entry };
+    try {
+      await this.#store.set(item);
+    } catch {
+      // Full (storage.session holds 10 MB; a urlscan.io picture takes 0.1–0.4 MB):
+      // drop the expired entries and the older half of the rest, then try once more.
+      await this.prune(0.5);
+      await this.#store.set(item);
+      return;
+    }
     if (--this.#writesUntilPrune <= 0) {
       this.#writesUntilPrune = this.#pruneEvery;
       await this.prune();
@@ -93,8 +102,8 @@ export class TtlCache<T> {
     if (keys.length > 0) await this.#store.remove(keys);
   }
 
-  /** Drops expired entries, then the oldest ones beyond maxEntries. */
-  async prune(): Promise<void> {
+  /** Drops expired entries, then the oldest beyond maxEntries (or beyond `keepShare` of the rest). */
+  async prune(keepShare = 1): Promise<void> {
     const now = this.#now();
     const live: [string, number][] = [];
     const doomed: string[] = [];
@@ -102,9 +111,10 @@ export class TtlCache<T> {
       if (entry.expiresAt <= now) doomed.push(key);
       else live.push([key, entry.storedAt]);
     }
-    if (live.length > this.#maxEntries) {
+    const limit = Math.min(this.#maxEntries, Math.ceil(live.length * keepShare));
+    if (live.length > limit) {
       live.sort((a, b) => a[1] - b[1]);
-      doomed.push(...live.slice(0, live.length - this.#maxEntries).map(([key]) => key));
+      doomed.push(...live.slice(0, live.length - limit).map(([key]) => key));
     }
     if (doomed.length > 0) await this.#store.remove(doomed);
   }

@@ -31,6 +31,25 @@ describe('TtlCache', () => {
     expect(await cache.get('k')).toBeUndefined();
   });
 
+  it('when the store is full, makes room (expired, then older entries) instead of failing from then on', async () => {
+    const { cache, store, advance } = setup({ maxEntries: 100, pruneEvery: 100 });
+    const set = store.set.bind(store);
+    // A store that holds 4 entries, like storage.session's 10 MB.
+    store.set = (items) =>
+      store.data.size >= 4 && !Object.keys(items).every((key) => store.data.has(key))
+        ? Promise.reject(new Error('QUOTA_BYTES quota exceeded'))
+        : set(items);
+    for (const key of ['a', 'b', 'c', 'd']) {
+      await cache.set(key, 'v', key === 'a' ? 10 : 1_000);
+      advance(1);
+    }
+    advance(10); // 'a' expires
+    await cache.set('e', 'v', 1_000);
+    expect([...store.data.keys()].sort()).toEqual(['c:c', 'c:d', 'c:e']);
+    await cache.set('f', 'v', 1_000);
+    expect(await cache.get('f')).toBeDefined();
+  });
+
   it('deletes expired entries when read', async () => {
     const { cache, store, advance } = setup();
     await cache.set('k', 'v', 10);

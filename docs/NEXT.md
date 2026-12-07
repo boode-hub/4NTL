@@ -15,6 +15,16 @@ first card ~100-170 ms, median lookup ~15-25 ms, no DOM/listener growth over
 API mapping is verified against recorded responses; there is no automated live
 check against the real APIs.
 
+## urlscan.io: check with a real key
+
+Checked against the live API without a key (2026-12-07): search fields, the
+1600 × 1200 PNG screenshots, `/user/quotas/` (`limits.unlisted.day.remaining`)
+and the errors for bad keys. Still unchecked, because results need a key:
+where `verdicts.overall` (`malicious`, `score`, `brands`) really is, and whether
+**Scan now** with a bare domain is accepted. The keep-alive for scans longer
+than 30 s can't be tested under automation (an attached debugger keeps the
+worker alive); try a slow site by hand, in Chrome and in Firefox.
+
 ## Store edition: before the first store upload
 
 The paid store edition is built (v0.5.0, decided 2026-10-31): installs before
@@ -52,4 +62,3 @@ Still to do, in order:
 - **Localisation** via `chrome.i18n` (all strings are English today).
 - **Store uploads in the release workflow** (Chrome Web Store, Edge Add-ons, AMO).
   Listing text and images are in [store/](store/LISTING.md).
-- **Pin GitHub Actions to commit SHAs** once the repo is on GitHub.

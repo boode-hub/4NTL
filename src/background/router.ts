@@ -1,4 +1,5 @@
 /** Handles messages from the extension's own UI surfaces. Everything else is ignored. */
+import { toFailure } from '../core/errors';
 import { parseIndicator, processFromText } from '../core/indicator';
 import type { Access } from '../core/license';
 import {
@@ -83,11 +84,17 @@ export function createMessageRouter(deps: RouterDeps): Listener {
                   ...(message.scan ? { scan: true } : {}),
                 }),
           )
-          .then(sendResponse);
+          // A failure still gets an answer, so the card never waits for one that won't come.
+          .then(sendResponse, (error: unknown) => {
+            sendResponse({ ok: false, error: toFailure(error) });
+          });
         return true; // keep the channel open for the async response
       }
       case '4ntl:resolve':
-        void deps.resolve(message.text).then(sendResponse);
+        void deps.resolve(message.text).then(sendResponse, (error: unknown) => {
+          const { message: text } = toFailure(error);
+          sendResponse({ kind: 'notice', title: 'Something went wrong', text });
+        });
         return true;
       case '4ntl:open-options':
         void deps.openOptions();

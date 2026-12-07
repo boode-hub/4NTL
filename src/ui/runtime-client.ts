@@ -1,4 +1,5 @@
 /** CardClient backed by extension messaging to the service worker (which holds the API keys). */
+import { fromBase64 } from '../core/base64';
 import {
   VIEW_KINDS,
   type BackgroundMessage,
@@ -86,7 +87,7 @@ export const runtimeClient: CardClient = {
     if (!response) throw new Error(NO_ANSWER);
     if ('error' in response) throw new Error(response.error);
     const data = response.dataUrl.slice(response.dataUrl.indexOf(',') + 1);
-    return new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], { type: 'image/png' });
+    return new Blob([fromBase64(data)], { type: 'image/png' });
   },
   unlock() {
     const message: BackgroundMessage = { type: '4ntl:unlock' };

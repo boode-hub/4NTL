@@ -5,6 +5,7 @@
  * in the bundle and registered from bytes, so no page CSP or web-accessible
  * resource is involved, and it covers only the regional-indicator range.
  */
+import { fromBase64 } from '../core/base64';
 import FLAGS_WOFF2 from './flags.woff2';
 
 export const FLAG_FONT = '4NTL Flags';
@@ -16,7 +17,7 @@ export function ensureFlagFont(): void {
   if (added || typeof FontFace !== 'function') return;
   added = true;
   try {
-    const bytes = Uint8Array.from(atob(FLAGS_WOFF2), (c) => c.charCodeAt(0));
+    const bytes = fromBase64(FLAGS_WOFF2);
     const face = new FontFace(FLAG_FONT, bytes, { unicodeRange: 'U+1F1E6-1F1FF' });
     document.fonts.add(face);
     void face.load().catch(() => undefined);

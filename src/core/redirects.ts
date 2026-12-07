@@ -3,6 +3,7 @@
  * Proofpoint URL Defense, Google, Facebook, …) so lookups hit the real
  * destination instead of the wrapper. Pure; never makes a request.
  */
+import { fromBase64 } from './base64';
 
 type Unwrap = (url: URL) => string | null | undefined;
 
@@ -39,7 +40,7 @@ const proofpointV3: Unwrap = (url) => {
       .replace(/-/g, '+')
       .replace(/_/g, '/')
       .padEnd(Math.ceil(base64.length / 4) * 4, '=');
-    const bytes = Uint8Array.from(atob(padded), (c) => c.charCodeAt(0));
+    const bytes = fromBase64(padded);
     replacements = Array.from(new TextDecoder().decode(bytes));
   } catch {
     return undefined;

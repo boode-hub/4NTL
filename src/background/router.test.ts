@@ -87,6 +87,29 @@ describe('message router', () => {
     expect(sendResponse).toHaveBeenCalledWith(OK);
   });
 
+  it('answers even when the lookup or the licence check fails, so nothing waits forever', async () => {
+    const { route, lookup, license, resolve, sendResponse, fromUs } = setup();
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const internal = {
+      ok: false,
+      error: { code: 'internal', message: expect.any(String) as unknown },
+    };
+    lookup.mockRejectedValueOnce(new Error('boom'));
+    route(lookupMessage('8.8.8.8'), fromUs, sendResponse);
+    await flush();
+    expect(sendResponse).toHaveBeenLastCalledWith(internal);
+    license.access.mockRejectedValueOnce(new Error('storage'));
+    route(lookupMessage('8.8.8.8'), fromUs, sendResponse);
+    await flush();
+    expect(sendResponse).toHaveBeenLastCalledWith(internal);
+    resolve.mockRejectedValueOnce(new Error('storage'));
+    route({ type: '4ntl:resolve', text: '8.8.8.8' }, fromUs, sendResponse);
+    await flush();
+    expect(sendResponse).toHaveBeenLastCalledWith(
+      expect.objectContaining({ kind: 'notice', title: 'Something went wrong' }),
+    );
+  });
+
   it('rejects indicators that are not canonical output of the parser', () => {
     const { route, lookup, sendResponse, fromUs } = setup();
     for (const message of [

@@ -46,7 +46,16 @@ export async function getJson(url: string, options: RequestOptions): Promise<Jso
       credentials: 'omit',
       cache: 'no-store',
       referrerPolicy: 'no-referrer',
+      // Following a redirect would send the key header wherever it points (only
+      // Authorization is dropped across sites). No provider API redirects.
+      redirect: 'manual',
     });
+    if (response.type === 'opaqueredirect') {
+      throw new LookupError(
+        'bad_response',
+        `${name} redirected 4NTL elsewhere (a proxy or sign-in page?). 4NTL didn't follow, so your API key wasn't sent there.`,
+      );
+    }
     const text = await response.text();
     let body: unknown = null;
     if (text) {

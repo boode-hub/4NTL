@@ -3,6 +3,7 @@
  * captureVisibleTab is allowed in the tab the user just used 4NTL in (activeTab).
  */
 
+import { fromBase64 } from '../core/base64';
 import type { CardRect } from '../core/messages';
 
 export interface Crop {
@@ -48,7 +49,7 @@ export async function captureCard(
     windowId === undefined
       ? await chrome.tabs.captureVisibleTab({ format: 'png' })
       : await chrome.tabs.captureVisibleTab(windowId, { format: 'png' });
-  const bytes = Uint8Array.from(atob(shot.slice(shot.indexOf(',') + 1)), (c) => c.charCodeAt(0));
+  const bytes = fromBase64(shot.slice(shot.indexOf(',') + 1));
   const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
   try {
     const crop = cropFor(rect, viewportWidth, bitmap);

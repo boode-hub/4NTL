@@ -1,7 +1,7 @@
 /**
  * Service-worker entry point: only wiring. All listeners are registered
  * synchronously at top level, as MV3 requires for events to wake the worker.
- * The worker holds no timers or long-lived state, so the browser can (and
+ * The worker holds no long-lived timers or state, so the browser can (and
  * does) shut it down whenever it's idle.
  */
 import ExtPay from 'extpay';
@@ -63,6 +63,18 @@ const service = new LookupService({
   library,
   hasAccess: (origins) => chrome.permissions.contains({ origins: [...origins] }),
 });
+
+/**
+ * A urlscan.io scan can take over a minute, but Chrome stops a worker that makes
+ * no extension call for 30 s, and the card would never get its answer. A cheap
+ * call every 20 s keeps the worker up until the answer is sent.
+ */
+function keepAlive<T>(work: Promise<T>): Promise<T> {
+  const timer = setInterval(() => void chrome.runtime.getPlatformInfo(), 20_000);
+  return work.finally(() => {
+    clearInterval(timer);
+  });
+}
 
 /**
  * How to read selections right now: Windows processes on or off, and which of
@@ -264,7 +276,7 @@ chrome.omnibox.onInputEntered.addListener((text) => {
 chrome.runtime.onMessage.addListener(
   createMessageRouter({
     extensionId: chrome.runtime.id,
-    service,
+    service: { lookup: (...args) => keepAlive(service.lookup(...args)) },
     resolve: async (text) => {
       const options = await viewOptions();
       // Typed in on purpose: with Windows processes on, a single name that is no IP,

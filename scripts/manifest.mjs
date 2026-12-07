@@ -44,7 +44,7 @@ export function createManifest({ version, e2e = false, store = false }) {
     short_name: '4NTL',
     version,
     description:
-      'Select an IP, hash, domain or URL, right-click, and see VirusTotal and AbuseIPDB verdicts right where you are.',
+      'Select an IP, hash, domain, URL or process, right-click, and see VirusTotal, AbuseIPDB, urlscan.io and EchoTrail where you are.',
     minimum_chrome_version: '123',
     // Chromium ignores this block.
     browser_specific_settings: {

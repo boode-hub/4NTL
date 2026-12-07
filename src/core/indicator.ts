@@ -58,6 +58,9 @@ export function indicatorKey(indicator: Indicator): string {
 }
 
 const REFANG_RULES: readonly (readonly [RegExp, string])[] = [
+  // Invisible characters: zero-width spaces and direction overrides,
+  // which make `…/gnp.exe` read as `…/exe.png`.
+  [/[\u200B\u200E\u200F\u202A-\u202E\u2060\u2066-\u2069]/g, ''],
   // A bracketed dot takes the spaces around it too: `evil [dot] com`.
   [/\s*(?:\[\s*(?:\.|dot)\s*\]|\(\s*(?:\.|dot)\s*\)|\{\s*(?:\.|dot)\s*\})\s*/gi, '.'],
   // Half-bracketed dots: `evil[.com`, `evil.]com`.

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { parseIndicator } from './indicator';
 import { expandIPv6, isPublicAddress, isPublicHost, isPublicIPv4, isPublicIPv6 } from './ip';
 
 describe('isPublicIPv4', () => {
@@ -131,5 +132,27 @@ describe('internal hosts and URLs', () => {
     // The URL parser normalises 0x7f.1 to 127.0.0.1.
     expect(isPublicAddress({ type: 'url', value: 'http://0x7f.1/admin' })).toBe(false);
     expect(isPublicAddress({ type: 'url', value: 'https://evil.com/login' })).toBe(true);
+  });
+});
+
+describe('a private address, however it is written, is never sent', () => {
+  it.each([
+    'http://2130706433/',
+    'http://017700000001/',
+    'http://127.1/',
+    'http://10.0.0.1./',
+    'http://[::ffff:10.0.0.5]/x',
+    'http://evil.com@10.0.0.1/',
+    'http://user:pass@10.0.0.1/',
+    'http://%31%30.0.0.1/',
+    'hxxp://10[.]0[.]0[.]1/',
+    '10.0.0.1/admin',
+    'http://169.254.169.254/latest/meta-data/',
+    'http://metadata.google.internal/',
+    'https://nam02.safelinks.protection.outlook.com/?url=http%3A%2F%2F10.0.0.5%2Fadmin',
+    'https://www.google.com/url?q=http://192.168.1.1/',
+  ])('%s', (text) => {
+    const indicator = parseIndicator(text);
+    expect(indicator && isPublicAddress(indicator)).toBe(false);
   });
 });
