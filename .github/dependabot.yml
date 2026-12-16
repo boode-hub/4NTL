@@ -7,6 +7,14 @@ updates:
     groups:
       dev-dependencies:
         dependency-type: development
+    ignore:
+      # typescript-eslint supports TypeScript < 6.1 only (8.76, December 2026); a
+      # TypeScript 7 bump breaks npm ci. Lift this once typescript-eslint allows 7.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
+      # Node's types follow the Node that CI and releases run (.nvmrc: 24).
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
     open-pull-requests-limit: 5
   - package-ecosystem: github-actions
     directory: /

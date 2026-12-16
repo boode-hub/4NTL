@@ -3,10 +3,9 @@
 ## ExtPay (store edition only)
 
 The store edition (Chrome Web Store / Firefox Add-ons) includes
-[ExtPay](https://github.com/Glench/ExtPay) 3.1.2 by Glen Chiacchieri, which
-connects to ExtensionPay for the paid unlock. Its license file is LGPL-3.0 (its
-package metadata says AGPL-3.0-or-later). It ships unmodified: as `ExtPay.js` (the
-script on extensionpay.com) and bundled into `background.js` and `options.js`.
+[ExtPay](https://github.com/Glench/ExtPay) 3.1.3 by Glen Chiacchieri, which
+connects to ExtensionPay for the paid unlock, under LGPL-3.0. It ships
+unmodified: as `ExtPay.js` (the script on extensionpay.com) and bundled into `background.js` and `options.js`.
 4NTL's complete source and build steps are at <https://github.com/boode-hub/4NTL>,
 so the library can be replaced or rebuilt (`npm ci && npm run build`).
 The free GitHub edition contains no ExtPay code.

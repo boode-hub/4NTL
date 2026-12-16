@@ -62,3 +62,14 @@ Still to do, in order:
 - **Localisation** via `chrome.i18n` (all strings are English today).
 - **Store uploads in the release workflow** (Chrome Web Store, Edge Add-ons, AMO).
   Listing text and images are in [store/](store/LISTING.md).
+
+## Open (2026-12-16, usage limit reached)
+
+Branch `deps/dev-updates` (pushed, not merged) replaces Dependabot PRs 11 and 9:
+7 dev-tool updates, `@types/node` 24.19.5, ExtPay 3.1.3 (code unchanged, now
+LGPL-3.0; THIRD_PARTY_NOTICES updated), and Dependabot ignores for TypeScript 7
+(typescript-eslint 8.76 allows < 6.1 only) and `@types/node` majors (Node 24).
+`npm run check` passed with the tool updates (before the ExtPay bump). Still to
+do: e2e in Edge (both shards) and `npm run check` again after the ExtPay bump,
+then open a PR from the branch, merge it, and close PRs 9 and 11. Then clean up
+(node_modules, dist-*, keep dist/ and the latest zip).
