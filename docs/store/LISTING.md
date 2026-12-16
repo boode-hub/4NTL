@@ -43,6 +43,7 @@ BUILT FOR ANALYSTS
 • Checks where links really go, even when a site hides the address in JavaScript.
 • Sees through the protected and redirect links that email security tools and social sites add, and checks the real destination.
 • Click the toolbar icon and type or paste an IP, domain or hash, or type "4ntl" and a space in the address bar and paste anything.
+• Pin a card to keep it open, and compare several indicators side by side.
 • Copy just the indicator, the card as a picture, or the details as text for a ticket.
 • Saved list: keep the indicators you find during an investigation, then copy them all at once or download a CSV.
 • Country flags at a glance.

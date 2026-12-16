@@ -17,6 +17,9 @@ All notable changes are recorded here. The format follows
     (NSRL and others), to help rule out false positives.
 - The card shows them beside VirusTotal, and the menu gets an "… only" entry
   for each source that is on.
+- **Pin a card** with the new pin button in its header: it stays open on a
+  click elsewhere, **Esc** and the next lookup, so several cards can sit side by
+  side while you check more indicators. Unpin it or close it with ×.
 
 ### Changed
 

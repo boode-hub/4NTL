@@ -864,6 +864,28 @@ async function pictures() {
       },
     },
     {
+      file: 'pinned.png',
+      label: 'Pin to compare',
+      hint: 'pin a card · it stays while you check the next',
+      url: INCIDENT,
+      async show() {
+        const url = await lookUp('/', '#logip', '185.220.101.4');
+        const first = card.first();
+        await first.locator('[data-provider="virustotal"][data-verdict]').waitFor();
+        await first.getByRole('button', { name: 'Pin card' }).click();
+        // Drag the pinned card aside by its header.
+        const head = await first.locator('.header .type').boundingBox();
+        await page.mouse.move(head.x - 20, head.y + head.height / 2, { steps: 2 });
+        await page.mouse.down();
+        await page.mouse.move(150, 300, { steps: 8 });
+        await page.mouse.up();
+        await rightClick(await select('#loghash'));
+        await hook(worker, 'simulateMenuClick', url, HASH, 'all');
+        await card.nth(1).locator('[data-provider="virustotal"][data-verdict]').waitFor();
+        await pause(page, 300);
+      },
+    },
+    {
       file: 'typing.png',
       label: 'Type or paste',
       hint: 'right-click anywhere, or the toolbar icon',

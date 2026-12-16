@@ -24,7 +24,8 @@ import {
 import { armCapture } from './capture';
 import { deepestHovered, findTargetsAt, textOf, type Point } from './link-target';
 
-let card: ResultCard | undefined;
+/** Open cards: at most one unpinned, plus any the user pinned. */
+const cards = new Set<ResultCard>();
 let pointer: PointerMark | undefined;
 /**
  * The element of the last right-click (exact, unlike :hover). Held weakly: a
@@ -55,9 +56,12 @@ document.addEventListener(
 const viewportWidth = () => document.documentElement.clientWidth || window.innerWidth;
 
 function show(view: CardView, appearance: Appearance, corner: boolean): void {
-  card?.close();
+  // Pinned cards stay; the last unpinned one makes way for the new one.
+  for (const open of cards) if (!open.pinned) open.close();
   // Remove cards left behind by a previous extension version (orphaned script).
-  for (const stale of document.querySelectorAll(HOST_TAG)) stale.remove();
+  for (const stale of document.querySelectorAll(HOST_TAG)) {
+    if (![...cards].some((open) => open.owns(stale))) stale.remove();
+  }
 
   const anchor = corner
     ? pointRect(viewportWidth(), 0)
@@ -75,10 +79,10 @@ function show(view: CardView, appearance: Appearance, corner: boolean): void {
     placement: { mode: 'floating', anchor },
     appearance,
     onClose: () => {
-      if (card === current) card = undefined;
+      cards.delete(current);
     },
   });
-  card = current;
+  cards.add(current);
   current.show(view);
 }
 

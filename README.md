@@ -47,6 +47,15 @@ drag its corner wider: 4NTL remembers the width. **Esc** closes it.
 
 <img src="docs/media/lookup.png" alt="A 4NTL card beside the selected IP 185.220.101.4 in an incident report: AbuseIPDB 100% abuse confidence, Tor exit node, Germany; VirusTotal 14 of 94 vendors flag it as malicious." />
 
+### Pin cards to compare
+
+The pin button in the card's header keeps that card open: a click elsewhere,
+**Esc** or the next lookup no longer close it. Drag it aside, check the next
+IP or hash, and pin that one too to keep several side by side. Unpin it, or
+close it with ×, when you're done.
+
+<img src="docs/media/pinned.png" alt="Two 4NTL cards on an incident report: on the left, pinned (its pin button lit), 185.220.101.4 with AbuseIPDB 100% and VirusTotal 14 of 94; on the right, a hash from the firewall log, VirusTotal 52 of 71, trojan.examplestealer." />
+
 ### Reads analyst text
 
 Defanged indicators (`1.2.3[.]4`, `hxxps://evil[.]com`, `evil [dot] com`,
@@ -215,7 +224,7 @@ Check each service's terms for how you may use its free plan.
 | A Windows process or service   | Select `name.exe` or a path → **Look up**; a service → **Look up as a process or service** |
 
 Read the verdict. **Full report ↗** opens the provider's page; **Esc** or a click
-elsewhere closes the card. The copy button copies the indicator, the card as a
+elsewhere closes the card, unless you pinned it with the pin button. The copy button copies the indicator, the card as a
 picture, or the details as text; the bookmark saves it to your list.
 
 | Verdict        | VirusTotal                               | AbuseIPDB                  |

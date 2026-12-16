@@ -379,6 +379,50 @@ test.describe('in-page lookups', () => {
     // AbuseIPDB can't check hashes, so "all" only asks VirusTotal.
     await expect(page.locator('x-4ntl-card [data-provider]')).toHaveCount(1);
   });
+
+  test('a pinned card stays open beside the next lookups', async ({ page, worker, menuClick }) => {
+    const shortcut = () =>
+      worker.evaluate(
+        (url) =>
+          (
+            globalThis as unknown as { __4ntl: { simulateShortcut(u: string): Promise<void> } }
+          ).__4ntl.simulateShortcut(url),
+        PAGE_URL,
+      );
+    const cards = page.locator('x-4ntl-card .card');
+
+    await page.locator('#ip').selectText();
+    await menuClick('185.220.101.4', 'all');
+    await expect(cards.locator('.ioc')).toHaveText('185.220.101.4');
+    await cards.getByRole('button', { name: 'Pin card' }).click();
+    await expect(cards.getByRole('button', { name: 'Pin card' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+
+    // The next lookup opens a second card; the pinned one stays.
+    await page.locator('#hash').selectText();
+    await shortcut();
+    await expect(cards).toHaveCount(2);
+    await expect(cards.locator('.type')).toHaveText(['IPv4', 'SHA-256']);
+
+    // Another lookup replaces the unpinned card only.
+    await page.locator('#ip').selectText();
+    await shortcut();
+    await expect(cards).toHaveCount(2);
+    await expect(cards.locator('.ioc')).toHaveText(['185.220.101.4', '185.220.101.4']);
+
+    // A click on the page and Escape close the unpinned card only.
+    await page.mouse.click(5, 5);
+    await page.keyboard.press('Escape');
+    await expect(cards).toHaveCount(1);
+    await expect(cards.locator('.ioc')).toHaveText('185.220.101.4');
+
+    // Unpinned, it closes like any card.
+    await cards.getByRole('button', { name: 'Pin card' }).click();
+    await page.mouse.click(5, 5);
+    await expect(cards).toHaveCount(0);
+  });
 });
 
 test.describe('failures', () => {

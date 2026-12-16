@@ -425,6 +425,55 @@ describe('ResultCard – lifecycle', () => {
     expect(card.closed).toBe(true);
   });
 
+  it('pinned, it stays open on outside clicks and Escape until unpinned or closed', () => {
+    const { card, $, $$ } = mount();
+    card.show(LOOKUP_VIEW);
+    const pin = () => $('.header [aria-pressed]');
+    // Just before Close.
+    expect(
+      $$('.header .icon-btn')
+        .slice(-2)
+        .map((b) => b.getAttribute('aria-label')),
+    ).toEqual(['Pin card', 'Close']);
+    expect(pin()?.title).toBe('Pin: keep this card open');
+    pin()?.click();
+    expect(card.pinned).toBe(true);
+    expect(pin()?.title).toBe('Unpin');
+    expect(pin()?.getAttribute('aria-pressed')).toBe('true');
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+    // Escape is left to the page (its own dialogs still close).
+    const pageEscape = vi.fn();
+    document.addEventListener('keydown', pageEscape);
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    document.removeEventListener('keydown', pageEscape);
+    expect(pageEscape).toHaveBeenCalledTimes(1);
+    expect(card.closed).toBe(false);
+    // Another view in the same card keeps the pin (and its button).
+    card.show({ kind: 'ask' });
+    expect(pin()?.getAttribute('aria-pressed')).toBe('true');
+    $('input')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(card.closed).toBe(false);
+    pin()?.click();
+    expect(card.pinned).toBe(false);
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+    expect(card.closed).toBe(true);
+  });
+
+  it('pinned, it still closes from its close button', () => {
+    const { card, $ } = mount();
+    card.show(LOOKUP_VIEW);
+    $('.header [aria-pressed]')?.click();
+    $('[aria-label="Close"]')?.click();
+    expect(card.closed).toBe(true);
+  });
+
+  it('owns only its own host', () => {
+    const { card } = mount();
+    card.show(LOOKUP_VIEW);
+    expect(card.owns(document.querySelector(HOST_TAG) as Element)).toBe(true);
+    expect(card.owns(document.body)).toBe(false);
+  });
+
   it('renders inline into a container without outside-click dismissal', () => {
     const { card } = mount(client(), { inline: true });
     card.show(LOOKUP_VIEW);
@@ -432,6 +481,7 @@ describe('ResultCard – lifecycle', () => {
     expect(root?.querySelector('.card')?.classList.contains('inline')).toBe(true);
     document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
     expect(card.closed).toBe(false);
+    expect(root?.querySelector('.header [aria-pressed]')).toBeNull(); // no pin inline
   });
 
   const pick = ($$: (s: string) => HTMLElement[], label: string) =>

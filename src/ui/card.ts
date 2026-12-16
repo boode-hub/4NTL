@@ -26,6 +26,7 @@ import { h, icon, ICONS } from './dom';
 import { ensureFlagFont } from './flags';
 import { clampToViewport, placeCard, type Point, type Rect } from './position';
 import {
+  iconButton,
   renderAsk,
   renderChoices,
   renderBanner,
@@ -228,6 +229,8 @@ export class ResultCard {
   /** Bumped on every show(); responses for an older view are dropped. */
   #viewId = 0;
   #closed = false;
+  /** Pinned: stays open on outside clicks, Escape and the next lookup (floating only). */
+  #pinned = false;
   /** Where the user dragged the card; from then on it stays there. */
   #dragged: Point | undefined;
   /** Finished lookups of the current view, for "Copy full report" and the saved list. */
@@ -259,8 +262,12 @@ export class ResultCard {
 
     this.#listen(window, 'keydown', (event) => {
       if ((event as KeyboardEvent).key !== 'Escape') return;
+      // A pinned card ignores Escape, and leaves it to the page.
+      if (!this.#closeMenu()) {
+        if (this.#pinned) return;
+        this.close();
+      }
       event.stopPropagation();
-      if (!this.#closeMenu()) this.close();
     });
     // A click anywhere else in the card closes the copy menu.
     this.#card.addEventListener('pointerdown', (event) => {
@@ -300,7 +307,7 @@ export class ResultCard {
         }
       }
       this.#listen(document, 'pointerdown', (event) => {
-        if (!event.composedPath().includes(this.#host)) this.close();
+        if (!this.#pinned && !event.composedPath().includes(this.#host)) this.close();
       });
       if (width) this.#card.style.width = `${width}px`;
       this.#enableDragging();
@@ -347,6 +354,34 @@ export class ResultCard {
 
   get closed(): boolean {
     return this.#closed;
+  }
+
+  get pinned(): boolean {
+    return this.#pinned;
+  }
+
+  /** True if `element` is this card's host (the page holds one per card). */
+  owns(element: Element): boolean {
+    return element === this.#host;
+  }
+
+  /** The pin button, just before Close in whatever header is showing (floating cards only). */
+  #addPin(): void {
+    if (this.#options.placement.mode !== 'floating') return;
+    const closeButton = this.#card.querySelector('.header > .icon-btn:last-child');
+    if (!closeButton) return;
+    // A toggle: the name stays "Pin card", aria-pressed says whether it's on.
+    const pin = iconButton('Pin card', ICONS.pin, () => {
+      this.#pinned = !this.#pinned;
+      label();
+    });
+    const label = () => {
+      pin.title = this.#pinned ? 'Unpin' : 'Pin: keep this card open';
+      pin.setAttribute('aria-pressed', String(this.#pinned));
+      pin.classList.toggle('on', this.#pinned);
+    };
+    label();
+    closeButton.before(pin);
   }
 
   show(view: CardView): void {
@@ -452,6 +487,7 @@ export class ResultCard {
         this.#showAsk(viewId, close, view.value);
         return;
     }
+    this.#addPin();
     this.#place();
   }
 
@@ -481,10 +517,12 @@ export class ResultCard {
     for (const type of ['keydown', 'keyup', 'keypress']) {
       input.addEventListener(type, (event) => {
         event.stopPropagation();
-        if (type === 'keydown' && (event as KeyboardEvent).key === 'Escape') close();
+        if (type === 'keydown' && (event as KeyboardEvent).key === 'Escape' && !this.#pinned)
+          close();
       });
     }
     this.#card.replaceChildren(renderTitleHeader('Look up', close), form);
+    this.#addPin();
     this.#place();
     input.focus({ preventScroll: true });
     // Coming back from a result: the last value is there, selected, so typing replaces it.

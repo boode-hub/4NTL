@@ -115,10 +115,11 @@ export const CARD_CSS = /* css */ `
 @keyframes spin { to { transform: rotate(-360deg); } }
 
 .header {
-  display: flex; align-items: center; gap: 8px;
+  display: flex; align-items: center; gap: 6px;
   padding: 8px 8px 8px 12px;
   border-bottom: 1px solid var(--border);
 }
+.header .icon-btn { width: 22px; }
 .header .icon-btn + .icon-btn { margin-left: -4px; } /* buttons sit closer, so the indicator keeps its room */
 .card:not(.inline) .header { cursor: grab; touch-action: none; }
 .card.dragging, .card.dragging .header { cursor: grabbing; user-select: none; }
