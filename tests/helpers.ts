@@ -10,11 +10,20 @@ export const VT_KEY = 'a'.repeat(64);
 export const ABUSE_KEY = 'b'.repeat(80);
 
 export const TEST_SETTINGS: Settings = {
-  apiKeys: { abuseipdb: ABUSE_KEY, virustotal: VT_KEY, echotrail: '', library: '', urlscan: '' },
+  apiKeys: {
+    abuseipdb: ABUSE_KEY,
+    virustotal: VT_KEY,
+    abusech: '',
+    hashlookup: '',
+    echotrail: '',
+    library: '',
+    urlscan: '',
+  },
   abuseIpdbMaxAgeDays: 90,
   cacheTtlMinutes: 30,
   appearance: { theme: 'auto', accent: '', background: '', width: 0 },
   processes: false,
+  enabled: { abusech: false, hashlookup: false, urlscan: false },
 };
 
 export function jsonResponse(

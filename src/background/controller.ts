@@ -74,7 +74,7 @@ export async function handleLookupRequest(
 ): Promise<CardView> {
   const view = buildView(request.selection, request.scope, {
     processes: request.processes,
-    skip: request.skip ?? [],
+    ...(request.skip ? { skip: request.skip } : {}),
   });
   await presentView(view, request.target, deps);
   return view;

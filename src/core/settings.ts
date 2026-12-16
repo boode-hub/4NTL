@@ -4,7 +4,7 @@
  * version so a future breaking change can migrate `settings.v1` explicitly.
  */
 import type { KeyValueStore } from './cache';
-import { PROVIDER_IDS, type ProviderId } from './provider-ids';
+import { PROVIDER_IDS, SWITCHABLE_IDS, type ProviderId, type SwitchableId } from './provider-ids';
 
 export const SETTINGS_KEY = 'settings.v1';
 
@@ -37,6 +37,8 @@ export interface Settings {
    * (no process detection, no menu entry, nothing downloaded).
    */
   readonly processes: boolean;
+  /** The extra sources switched on (abuse.ch, CIRCL hashlookup, urlscan.io). */
+  readonly enabled: Readonly<Record<SwitchableId, boolean>>;
 }
 
 export const SETTINGS_LIMITS = {
@@ -45,11 +47,20 @@ export const SETTINGS_LIMITS = {
 } as const;
 
 export const DEFAULT_SETTINGS: Settings = {
-  apiKeys: { abuseipdb: '', virustotal: '', echotrail: '', library: '', urlscan: '' },
+  apiKeys: {
+    abuseipdb: '',
+    virustotal: '',
+    abusech: '',
+    hashlookup: '',
+    echotrail: '',
+    library: '',
+    urlscan: '',
+  },
   abuseIpdbMaxAgeDays: 90,
   cacheTtlMinutes: 30,
   appearance: { theme: 'auto', accent: '', background: '', width: 0 },
   processes: false,
+  enabled: { abusech: false, hashlookup: false, urlscan: false },
 };
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
@@ -101,7 +112,25 @@ export function normalizeSettings(raw: unknown): Settings {
     appearance: normalizeAppearance(input.appearance),
     // `echotrail` is the switch's name in 0.14.0.
     processes: input.processes === true || input.echotrail === true,
+    enabled: normalizeEnabled(input.enabled, apiKeys),
   };
+}
+
+/**
+ * Which extra sources are on. Before 0.18.0 urlscan.io had no switch and was on
+ * whenever it had a key, so a key with no stored switch keeps it on.
+ */
+function normalizeEnabled(
+  raw: unknown,
+  apiKeys: Readonly<Record<ProviderId, string>>,
+): Record<SwitchableId, boolean> {
+  const stored = typeof raw === 'object' && raw !== null ? asRecord(raw) : undefined;
+  return Object.fromEntries(
+    SWITCHABLE_IDS.map((id) => [
+      id,
+      stored ? stored[id] === true : id === 'urlscan' && apiKeys.urlscan !== '',
+    ]),
+  ) as Record<SwitchableId, boolean>;
 }
 
 /** True when two settings can produce different lookup results (so cached ones are stale). */

@@ -74,6 +74,19 @@ describe('registerMenus', () => {
     expect(scopeFromMenuItem('4ntl:lookup:process')).toBe('process');
   });
 
+  it('an extra source gets its "… only" entry only while switched on', async () => {
+    const off = stubChrome();
+    await registerMenus();
+    expect(off.map((item) => item.title)).not.toContain('abuse.ch only');
+    const on = stubChrome();
+    await registerMenus({ enabled: { abusech: true, hashlookup: true, urlscan: true } });
+    const titles = on.map((item) => item.title);
+    expect(titles).toContain('abuse.ch only');
+    expect(titles).toContain('CIRCL hashlookup only');
+    // urlscan.io stays on its button in the card.
+    expect(titles).not.toContain('urlscan.io only');
+  });
+
   it('surfaces creation errors', async () => {
     stubChrome({ message: 'duplicate id' });
     await expect(registerMenus()).rejects.toThrow('duplicate id');

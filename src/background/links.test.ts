@@ -66,7 +66,7 @@ describe('checkLink', () => {
     const check = { target: TARGET, linkUrl: 'https://evil.com/a', pageUrl: PAGE };
     const ids = (view: unknown) =>
       (view as { providers: { id: string }[] }).providers.map((provider) => provider.id);
-    expect(ids(await checkLink(check, deps().value))).toContain('urlscan');
+    expect(ids(await checkLink({ ...check, skip: [] }, deps().value))).toContain('urlscan');
     expect(ids(await checkLink({ ...check, skip: ['urlscan'] }, deps().value))).not.toContain(
       'urlscan',
     );

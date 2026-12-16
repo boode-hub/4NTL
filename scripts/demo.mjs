@@ -53,6 +53,11 @@ const want = (name) => wanted.length === 0 || wanted.includes(name);
 const fixture = async (name) =>
   JSON.parse(await readFile(path.join(root, 'tests', 'fixtures', name), 'utf8'));
 const now = Math.floor(Date.now() / 1000);
+/** The hash in the demo pages' log line. */
+const HASH = '275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f';
+/** abuse.ch's date format ("2026-12-08 09:14:02", UTC), `secondsAgo` before now. */
+const abuseDate = (secondsAgo) =>
+  new Date((now - secondsAgo) * 1000).toISOString().slice(0, 19).replace('T', ' ');
 const DAY = 86_400;
 
 // The phishing site the demo pages lead to (made up), as the providers would describe it.
@@ -74,13 +79,70 @@ Object.assign(vtDomain.data.attributes, {
   last_analysis_date: now - 3600,
   last_analysis_stats: { harmless: 51, malicious: 9, suspicious: 2, undetected: 32, timeout: 0 },
 });
+// The file in the demo pages' log line (made up): the same sample abuse.ch knows.
+const vtFile = await fixture('virustotal/file.json');
+vtFile.data.id = HASH;
+Object.assign(vtFile.data.attributes, {
+  meaningful_name: 'statement_0442.exe',
+  type_description: 'Win32 EXE',
+  size: 248_320,
+  first_submission_date: now - 2 * DAY,
+  popular_threat_classification: { suggested_threat_label: 'trojan.examplestealer' },
+  last_analysis_date: now - 3600,
+  last_analysis_stats: { harmless: 0, malicious: 52, suspicious: 1, undetected: 18, timeout: 0 },
+});
 const SCAN_ID = '0b2c6e57-1111-4c4e-9f0a-2d3c4b5a6f70';
 
 /** [URL prefix, JSON body, or { png: base64 }]; anything else gets a 404. */
 const ROUTES = [
   ['https://api.abuseipdb.com/', await fixture('abuseipdb/check.json')],
   ['https://www.virustotal.com/api/v3/ip_addresses/', await fixture('virustotal/ip.json')],
-  ['https://www.virustotal.com/api/v3/files/', await fixture('virustotal/file.json')],
+  ['https://www.virustotal.com/api/v3/files/', vtFile],
+  // abuse.ch (made up): the sample in MalwareBazaar, and the C2 ThreatFox ties to it.
+  // CIRCL hashlookup has no route, so it answers 404: not a known published file.
+  [
+    'https://mb-api.abuse.ch/',
+    {
+      query_status: 'ok',
+      data: [
+        {
+          sha256_hash: HASH,
+          signature: 'ExampleStealer',
+          file_name: 'statement_0442.exe',
+          file_type: 'exe',
+          file_size: 248_320,
+          first_seen: abuseDate(2 * 86_400),
+          last_seen: abuseDate(5 * 3_600),
+          tags: ['exe', 'stealer'],
+          delivery_method: 'email_attachment',
+          reporter: 'example_researcher',
+        },
+      ],
+    },
+  ],
+  [
+    'https://threatfox-api.abuse.ch/',
+    {
+      query_status: 'ok',
+      data: [
+        {
+          id: 1234567,
+          ioc: '185.220.101.4:443',
+          threat_type_desc: 'Botnet C&C',
+          malware_printable: 'ExampleStealer',
+          confidence_level: 100,
+          tags: ['c2'],
+        },
+        {
+          id: 1234568,
+          ioc: `${PHISH_DOMAIN}`,
+          threat_type_desc: 'Payload delivery',
+          malware_printable: 'ExampleStealer',
+          confidence_level: 75,
+        },
+      ],
+    },
+  ],
   ['https://www.virustotal.com/api/v3/urls/', vtUrl],
   ['https://www.virustotal.com/api/v3/domains/', vtDomain],
   [
@@ -182,16 +244,23 @@ const KEYS = {
   abuseipdb: 'b'.repeat(80),
   urlscan: '01234567-89ab-cdef-0123-456789abcdef',
   echotrail: 'et_live_testkey12345',
+  abusech: 'c'.repeat(48),
 };
 const SHARINGAN = { theme: 'sharingan', accent: '' };
 /** `width`: the card's, as if dragged wider (0 = its normal width). */
-const setSettings = (worker, appearance, width = 0) =>
+/** `sources`: the extra sources switched on (urlscan.io always; the hash sources on request). */
+const setSettings = (worker, appearance, width = 0, hashSources = false) =>
   worker.evaluate(
-    ([apiKeys, value, w]) =>
+    ([apiKeys, value, w, on]) =>
       chrome.storage.local.set({
-        'settings.v1': { apiKeys, appearance: { ...value, width: w }, processes: true },
+        'settings.v1': {
+          apiKeys,
+          appearance: { ...value, width: w },
+          processes: true,
+          enabled: { urlscan: true, abusech: on, hashlookup: on },
+        },
       }),
-    [KEYS, appearance, width],
+    [KEYS, appearance, width, hashSources],
   );
 
 /** Calls a test hook in the service worker (src/background/index.ts), e.g. a menu click. */
@@ -777,6 +846,24 @@ async function pictures() {
       },
     },
     {
+      file: 'hashes.png',
+      label: 'File hashes, more sources',
+      hint: 'MalwareBazaar · ThreatFox · CIRCL hashlookup, when switched on',
+      url: INCIDENT,
+      hashSources: true,
+      width: 460,
+      async show() {
+        await lookUp('/', '#loghash', HASH, 'dark');
+        await card.locator('[data-provider="abusech"] .headline-value').waitFor();
+        await verdict('hashlookup');
+        await verdict('virustotal');
+        // The card scrolls inside: show abuse.ch and CIRCL hashlookup whole.
+        await card
+          .locator('[data-provider="hashlookup"]')
+          .evaluate((el) => el.scrollIntoView({ block: 'end' }));
+      },
+    },
+    {
       file: 'typing.png',
       label: 'Type or paste',
       hint: 'right-click anywhere, or the toolbar icon',
@@ -816,25 +903,37 @@ async function pictures() {
     {
       file: 'settings.png',
       label: 'Settings',
-      hint: 'keys stay in your browser · Test checks each one',
+      hint: 'VirusTotal and AbuseIPDB first · switch on more sources',
       url: '4NTL · Settings',
+      hashSources: true,
       async show() {
         await page.goto(extensionPage('options.html'));
         await page.locator('#key-virustotal').waitFor();
+        await page.locator('#on-abusech:checked').waitFor();
+        await page.locator('#sources-title').evaluate((el) => {
+          el.scrollIntoView({ block: 'start' });
+          window.scrollBy(0, -24);
+        });
       },
     },
   ];
   const size = { width: SCENE.width + 120, height: SCENE.height + 144 };
-  for (const scene of scenes) {
+  // `node scripts/demo.mjs pictures hashes.png`: only those scenes (no themes or banner).
+  const only = scenes.filter((scene) => wanted.includes(scene.file));
+  for (const scene of only.length > 0 ? only : scenes) {
     // In front, or the card's fade-in waits for the next frame and is pictured half-done.
     await page.bringToFront();
-    await setSettings(worker, SHARINGAN, scene.width);
+    await setSettings(worker, SHARINGAN, scene.width, scene.hashSources);
     await scene.show();
     await pause(page, 300);
     await render(frame({ ...scene, ...SCENE, shot: await page.screenshot() }), scene.file, size);
     console.log(`Wrote docs/media/${scene.file}.`);
   }
 
+  if (only.length > 0) {
+    await context.close();
+    return;
+  }
   const looks = [
     ['Light', 'light', { theme: 'light', accent: '' }],
     ['Dark', 'dark', { theme: 'dark', accent: '' }],

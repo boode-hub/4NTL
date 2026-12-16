@@ -348,6 +348,33 @@ a.btn {
 .switch-field {
   margin-top: 18px;
 }
+.category {
+  margin: 22px 0 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.category + .switch-field,
+.source .field {
+  margin-top: 0;
+}
+.source-name {
+  color: var(--muted);
+  font-weight: 400;
+}
+.source-details {
+  padding: 10px 0 0 24px;
+}
+.source-details .field {
+  margin-bottom: 0;
+}
+.source-details[hidden] {
+  display: none;
+}
 .license-help {
   display: block;
   margin-top: 10px;

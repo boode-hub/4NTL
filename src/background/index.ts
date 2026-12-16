@@ -9,7 +9,7 @@ import { REPORT_CACHE, TtlCache } from '../core/cache';
 import { INDICATOR_LABELS, resolveSelection } from '../core/indicator';
 import { EXTPAY_ID, type Access } from '../core/license';
 import type { CardView } from '../core/messages';
-import type { ProviderId } from '../core/provider-ids';
+import { SWITCHABLE_IDS, type ProviderId } from '../core/provider-ids';
 import type { Report } from '../core/result';
 import {
   affectsResults,
@@ -82,8 +82,9 @@ function keepAlive<T>(work: Promise<T>): Promise<T> {
  */
 async function viewOptions(): Promise<{ processes: boolean; skip: ProviderId[] }> {
   const settings = await loadSettings();
-  // urlscan.io's button shows only once there's a key for it.
-  const skip: ProviderId[] = settings.apiKeys.urlscan ? [] : ['urlscan'];
+  // Extra sources only when switched on; urlscan.io's button only once it has a key.
+  const skip: ProviderId[] = SWITCHABLE_IDS.filter((id) => !settings.enabled[id]);
+  if (!settings.apiKeys.urlscan && !skip.includes('urlscan')) skip.push('urlscan');
   if (!settings.processes) return { processes: false, skip };
   if (!settings.apiKeys.echotrail) skip.push('echotrail');
   if (!(await library.ready())) skip.push('library');
@@ -168,7 +169,7 @@ chrome.runtime.onInstalled.addListener((details) => {
   void (async () => {
     await installDate.remember();
     const settings = await loadSettings();
-    await registerMenus({ processes: settings.processes });
+    await registerMenus({ processes: settings.processes, enabled: settings.enabled });
     await refreshBadge(settings);
     if (details.reason === 'install' && !hasAnyApiKey(settings)) {
       await openOptions();
@@ -310,8 +311,14 @@ chrome.storage.onChanged.addListener((changes, area) => {
   // Windows processes switched on or off: the menu entry comes or goes, and the
   // local library is downloaded, or deleted as if it had never been added.
   if (before.processes !== after.processes) {
-    void registerMenus({ processes: after.processes }).catch(report);
     void (after.processes ? library.refresh() : library.clear()).catch(report);
+  }
+  // A source switched on or off: its "… only" entry comes or goes.
+  if (
+    before.processes !== after.processes ||
+    SWITCHABLE_IDS.some((id) => before.enabled[id] !== after.enabled[id])
+  ) {
+    void registerMenus({ processes: after.processes, enabled: after.enabled }).catch(report);
   }
   // New keys or report window: cached results are stale. (A theme change isn't.)
   if (affectsResults(before, after)) void cache.clear().catch(report);

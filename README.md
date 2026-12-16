@@ -10,7 +10,8 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 **Select an IP, hash, domain, URL or Windows process, right-click, and see the verdicts from
-VirusTotal, AbuseIPDB, urlscan.io, EchoTrail and a local LOLBAS / LOLDrivers / HijackLibs
+VirusTotal and AbuseIPDB, plus, if you switch them on, abuse.ch (MalwareBazaar, ThreatFox),
+CIRCL hashlookup, urlscan.io, EchoTrail and a local LOLBAS / LOLDrivers / HijackLibs
 library, right where you are.** No more copy → new tab → paste → back.
 
 [Features](#features) · [Install](#install) · [Using it](#using-it) ·
@@ -70,9 +71,25 @@ from opening.
 
 <img src="docs/media/button.png" alt="The phishing email's Confirm details button was clicked: 4NTL stopped the navigation and shows the address it was going to, with VirusTotal's verdict." />
 
+### More sources for file hashes, if you want them
+
+VirusTotal and AbuseIPDB are the main providers. Under **More sources** in the
+settings, switch on more, each on its own (the browser asks to allow its site
+then; nothing is sent there before):
+
+- **abuse.ch**, with a free key: **MalwareBazaar** names the malware family
+  behind a hash (file name, type, first seen, how it was delivered), and
+  **ThreatFox** adds the C2 servers and payload links tied to it. ThreatFox
+  also checks IPs, domains and URLs. abuse.ch's free plan is for non-commercial
+  use.
+- **CIRCL hashlookup**, no key: is this hash known, published software (NSRL
+  and others)? Handy for ruling out false positives. Known doesn't mean safe.
+
+<img src="docs/media/hashes.png" alt="A hash selected in a firewall log; the 4NTL card shows VirusTotal (52 / 71, trojan.examplestealer), abuse.ch (ExampleStealer in MalwareBazaar, with the related C2 IOCs from ThreatFox) and CIRCL hashlookup (not a known published file)." />
+
 ### urlscan.io, only when you ask
 
-With a urlscan.io key, domain and URL cards get a **Check urlscan.io** button:
+Switched on, with a urlscan.io key, domain and URL cards get a **Check urlscan.io** button:
 nothing goes to urlscan.io until you press it. It shows the latest past scan
 (verdict, targeted brand, final URL, IP, country, network) with a **picture of
 the page**, so you see the phishing page without visiting it. **Scan now** (or
@@ -165,10 +182,11 @@ Chromium browsers, about a minute:
 2. Open `chrome://extensions` (Edge: `edge://extensions`, Brave: `brave://extensions`,
    Opera: `opera://extensions`, Vivaldi: `vivaldi://extensions`).
 3. Turn on **Developer mode**, click **Load unpacked**, and pick that folder.
-4. The settings page opens: paste your API keys and press **Test** next to each.
+4. The settings page opens: paste your VirusTotal and AbuseIPDB keys and press
+   **Test** next to each. Under **More sources**, switch on any others you want.
    Later, open it again by right-clicking the 4NTL icon → **Options**.
 
-<img src="docs/media/settings.png" alt="The 4NTL settings page: AbuseIPDB, VirusTotal and urlscan.io keys with Show and Test buttons, and the Windows processes switch." />
+<img src="docs/media/settings.png" alt="The 4NTL settings page, More sources: under File hashes, abuse.ch (MalwareBazaar, ThreatFox) switched on with its API key, and CIRCL hashlookup (no key needed); under Links and domains, urlscan.io." />
 
 Firefox: download the same `4ntl-vX.Y.Z.zip`, open `about:debugging#/runtime/this-firefox`,
 click **Load Temporary Add-on…** and pick the zip. Firefox removes temporary add-ons
@@ -178,9 +196,11 @@ Free API keys: [VirusTotal](https://www.virustotal.com/gui/my-apikey) (4 lookups
 500/day) · [AbuseIPDB](https://www.abuseipdb.com/account/api) (1,000 checks/day) ·
 optional [EchoTrail](https://echotrail.io/developers/) (500/month, summaries; its
 free plan is for evaluation and non-commercial use, Team keys get the full record) ·
+optional [abuse.ch](https://auth.abuse.ch/) (one key for MalwareBazaar and
+ThreatFox; free for non-commercial use, businesses may need abuse.ch's paid plan) ·
 optional [urlscan.io](https://urlscan.io/user/profile/) (searches and scans within
-its daily limits; press **Test** once so the browser allows it).
-The local process library needs no key.
+its daily limits). CIRCL hashlookup and the local process library need no key.
+Check each service's terms for how you may use its free plan.
 
 ## Using it
 
@@ -223,9 +243,9 @@ right-click menu with their own:
 ## Privacy and security
 
 - Only `virustotal.com` and `abuseipdb.com` can be contacted (plus, only if you
-  switch Windows processes on and allow them, `api.echotrail.io` and the local
-  library's sources; and, with a key you allowed, `urlscan.io`), enforced by the
-  extension's permissions and its Content-Security-Policy.
+  switch them on and allow them, abuse.ch, CIRCL hashlookup and urlscan.io, and
+  for Windows processes `api.echotrail.io` and the local library's sources),
+  enforced by the extension's permissions and its Content-Security-Policy.
 - 4NTL only reads existing reports. The one exception is urlscan.io's **Scan
   now**, which submits the address only when you press it (unlisted).
 - The page-side card never sees your API keys, and renders API data as plain text only.
@@ -294,8 +314,10 @@ Want to support it either way? ⭐ Star the repo or
 [MIT](LICENSE) © 2026 Abdelrahman Khalid.
 
 The Sharingan theme is a fan tribute to _Naruto_ by Masashi Kishimoto. 4NTL is not
-affiliated with or endorsed by its rights holders, VirusTotal, AbuseIPDB, urlscan.io
-or EchoTrail.
+affiliated with or endorsed by its rights holders, VirusTotal, AbuseIPDB, abuse.ch,
+CIRCL, urlscan.io or EchoTrail.
+
+Known-file data: [CIRCL hashlookup](https://www.circl.lu/services/hashlookup/) (CC BY).
 
 Country flags: [Twemoji](https://github.com/twitter/twemoji) artwork (CC BY 4.0) via
 the Twemoji Country Flags font. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

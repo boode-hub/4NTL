@@ -42,6 +42,25 @@ const LOGOS: Readonly<Record<ProviderId, Logo>> = {
       ['path', 'logo-stroke', { d: 'M14.58 10.39A7 7 0 0 1 9.22 14.89' }],
     ],
   },
+  // abuse.ch (generic, not their mark): a bug.
+  abusech: {
+    viewBox: '0 0 16 16',
+    parts: [
+      ['path', 'logo-stroke', { d: 'M5.5 6.5a2.5 2.5 0 0 1 5 0v4a2.5 2.5 0 0 1-5 0zM8 6.5v6.5' }],
+      [
+        'path',
+        'logo-stroke',
+        { d: 'M5.5 8H2.5M13.5 8h-3M5.5 11l-2.5 1.5M10.5 11l2.5 1.5M6 4.5 4.5 2.5M10 4.5l1.5-2' },
+      ],
+    ],
+  },
+  // CIRCL hashlookup (generic, not their mark): a file with a tick.
+  hashlookup: {
+    viewBox: '0 0 16 16',
+    parts: [
+      ['path', 'logo-stroke', { d: 'M9.5 1.5h-6v13h9v-10zM9.5 1.5v3h3M5.5 9.5l1.8 1.8 3.2-3.6' }],
+    ],
+  },
   // The local library: a stack of books.
   library: {
     viewBox: '0 0 16 16',

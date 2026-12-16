@@ -6,7 +6,26 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **More sources for file hashes**, each off until you switch it on:
+  - **abuse.ch** (one free key): MalwareBazaar names the malware family behind
+    a hash, with the file's name, type, first seen and delivery; ThreatFox adds
+    the C2 servers and payload links tied to it, and also checks IPs, domains
+    and URLs (only IOCs that are exactly the address, port aside).
+  - **CIRCL hashlookup** (no key): whether a hash is known, published software
+    (NSRL and others), to help rule out false positives.
+- The card shows them beside VirusTotal, and the menu gets an "… only" entry
+  for each source that is on.
+
 ### Changed
+
+- **Settings, reorganized.** VirusTotal and AbuseIPDB are the main providers at
+  the top; under **More sources** the rest are grouped (File hashes, Links and
+  domains, Windows processes), each with its own switch. Switching one on asks
+  the browser to allow its site then; nothing is sent there before. urlscan.io
+  now has a switch too (on after updating if it already had a key).
+- The pictures in the README show the new hash sources and settings.
 
 - **New README.** A banner and a picture of every feature (right-click menu,
   result card, log-line picker, links, JavaScript-only buttons, urlscan.io,

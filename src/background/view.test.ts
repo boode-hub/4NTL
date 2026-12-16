@@ -9,6 +9,8 @@ import {
 const VT = { id: 'virustotal', name: 'VirusTotal' };
 const ABUSE = { id: 'abuseipdb', name: 'AbuseIPDB' };
 const URLSCAN = { id: 'urlscan', name: 'urlscan.io', onDemand: true };
+const ABUSECH = { id: 'abusech', name: 'abuse.ch' };
+const HASHLOOKUP = { id: 'hashlookup', name: 'CIRCL hashlookup' };
 
 const ECHO = { id: 'echotrail', name: 'EchoTrail' };
 const LIBRARY = { id: 'library', name: 'Local library' };
@@ -56,10 +58,25 @@ describe('buildView', () => {
       indicator: { type: 'ipv4', value: '8.8.8.8' },
       providers: [ABUSE, VT],
     });
-    expect(buildView('evil[.]com', 'all')).toMatchObject({ providers: [VT, URLSCAN] });
+    // The extra sources are off unless the settings say otherwise.
+    expect(buildView('evil[.]com', 'all')).toMatchObject({ providers: [VT] });
+    expect(buildView('evil[.]com', 'all', { skip: [] })).toMatchObject({
+      providers: [VT, ABUSECH, URLSCAN],
+    });
     // Without a urlscan.io key, its button isn't offered.
     expect(buildView('evil[.]com', 'all', { skip: ['urlscan'] })).toMatchObject({
-      providers: [VT],
+      providers: [VT, ABUSECH],
+    });
+  });
+
+  it('a hash goes to VirusTotal and every hash source switched on', () => {
+    const hash = 'a'.repeat(64);
+    expect(buildView(hash, 'all')).toMatchObject({ providers: [VT] });
+    expect(buildView(hash, 'all', { skip: [] })).toMatchObject({
+      providers: [VT, ABUSECH, HASHLOOKUP],
+    });
+    expect(buildView(hash, 'all', { skip: ['abusech'] })).toMatchObject({
+      providers: [VT, HASHLOOKUP],
     });
   });
 
@@ -77,7 +94,7 @@ describe('buildView', () => {
       truncated: false,
       choices: [
         { indicator: { type: 'ipv4', value: '8.8.8.8' }, providers: [ABUSE, VT] },
-        { indicator: { type: 'domain', value: 'evil.com' }, providers: [VT, URLSCAN] },
+        { indicator: { type: 'domain', value: 'evil.com' }, providers: [VT] },
       ],
     });
     expect(buildView('8.8.8.8 evil.com', 'virustotal')).toMatchObject({

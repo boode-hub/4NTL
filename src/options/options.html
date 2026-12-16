@@ -19,10 +19,10 @@
       </header>
 
       <section class="panel" aria-labelledby="keys-title">
-        <h2 id="keys-title">API keys</h2>
+        <h2 id="keys-title">Main providers</h2>
         <p class="hint">
-          Keys stay in this browser profile. They are never synced and are only ever sent to the
-          provider they belong to.
+          VirusTotal and AbuseIPDB answer every lookup. Keys stay in this browser profile. They are
+          never synced and are only ever sent to the provider they belong to.
         </p>
         <p id="host-access" class="banner" hidden>
           4NTL isn't allowed to contact VirusTotal and AbuseIPDB yet, so lookups will fail.
@@ -31,8 +31,17 @@
         <div id="providers"></div>
       </section>
 
-      <section class="panel" aria-labelledby="processes-title">
-        <h2 id="processes-title">Windows processes</h2>
+      <section class="panel" aria-labelledby="sources-title">
+        <h2 id="sources-title">More sources</h2>
+        <p class="hint">
+          Off until you turn them on. Turning one on asks the browser to let 4NTL contact its site;
+          nothing is sent there before.
+        </p>
+        <h3 class="category">File hashes</h3>
+        <div id="sources-hashes"></div>
+        <h3 class="category">Links and domains</h3>
+        <div id="sources-links"></div>
+        <h3 id="processes-title" class="category">Windows processes</h3>
         <div class="field switch-field">
           <label class="switch">
             <input id="processes-on" type="checkbox" />

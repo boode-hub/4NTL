@@ -22,7 +22,31 @@ describe('normalizeSettings', () => {
     expect(
       normalizeSettings({ apiKeys: { virustotal: '  abc \n', abuseipdb: 42, shodan: 'x' } })
         .apiKeys,
-    ).toEqual({ virustotal: 'abc', abuseipdb: '', echotrail: '', library: '', urlscan: '' });
+    ).toEqual({
+      virustotal: 'abc',
+      abuseipdb: '',
+      abusech: '',
+      hashlookup: '',
+      echotrail: '',
+      library: '',
+      urlscan: '',
+    });
+  });
+
+  it('extra sources are off unless switched on; urlscan.io with a key stays on after updating', () => {
+    expect(normalizeSettings({}).enabled).toEqual({
+      abusech: false,
+      hashlookup: false,
+      urlscan: false,
+    });
+    // Saved by 0.17 (no switches yet): a urlscan.io key meant urlscan.io was on.
+    expect(normalizeSettings({ apiKeys: { urlscan: 'k' } }).enabled.urlscan).toBe(true);
+    // Saved with switches: the switch decides, key or not.
+    expect(
+      normalizeSettings({ apiKeys: { urlscan: 'k' }, enabled: { urlscan: false, hashlookup: 1 } })
+        .enabled,
+    ).toEqual({ abusech: false, hashlookup: false, urlscan: false });
+    expect(normalizeSettings({ enabled: { abusech: true } }).enabled.abusech).toBe(true);
   });
 
   it('clamps, rounds and parses numeric options', () => {

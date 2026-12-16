@@ -9,7 +9,7 @@ import {
   type ParseOptions,
 } from '../core/indicator';
 import type { CardView, ProviderInfo } from '../core/messages';
-import type { ProviderId } from '../core/provider-ids';
+import { SWITCHABLE_IDS, type ProviderId } from '../core/provider-ids';
 import { getProvider, providersFor, toInfo } from '../providers/registry';
 
 /**
@@ -17,6 +17,9 @@ import { getProvider, providersFor, toInfo } from '../providers/registry';
  * the selection is a Windows process or service name, whatever it looks like.
  */
 export type ProviderScope = ProviderId | 'all' | 'process';
+
+/** Unless told otherwise, the extra sources are off (as in the default settings). */
+export const DEFAULT_SKIP: readonly ProviderId[] = SWITCHABLE_IDS;
 
 /** How to read a selection, and which providers can't answer right now. */
 export interface ViewOptions extends ParseOptions {
@@ -57,7 +60,7 @@ export const ASK_VIEW: CardView = { kind: 'ask' };
 function providersForScope(
   indicator: Indicator,
   scope: ProviderScope,
-  skip: readonly ProviderId[] = [],
+  skip: readonly ProviderId[] = DEFAULT_SKIP,
 ): ProviderInfo[] {
   // An explicitly chosen provider is kept even if it can't handle the indicator,
   // so the card can explain why instead of silently showing nothing.
@@ -72,7 +75,7 @@ export function viewForIndicators(
   indicators: readonly Indicator[],
   scope: ProviderScope,
   truncated = false,
-  skip: readonly ProviderId[] = [],
+  skip: readonly ProviderId[] = DEFAULT_SKIP,
 ): CardView {
   const [first] = indicators;
   if (!first) return NO_INDICATOR_NOTICE;
@@ -102,7 +105,7 @@ export function buildView(
   scope: ProviderScope,
   options: ViewOptions = {},
 ): CardView {
-  const skip = options.skip ?? [];
+  const skip = options.skip ?? DEFAULT_SKIP;
   // "Look up as a process or service": the selection is a name, whatever it looks like.
   if (scope === 'process') {
     const indicator = parseIndicator(selection, { processes: true }) ?? processFromText(selection);

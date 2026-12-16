@@ -4,7 +4,13 @@ import { toFailure } from '../core/errors';
 import ExtPay from 'extpay';
 import { describeAccess, EXTPAY_ID, PAID_FROM_LABEL, type Access } from '../core/license';
 import type { BackgroundMessage, CardView, LicenseResponse } from '../core/messages';
-import { PROVIDER_IDS, type ProviderId } from '../core/provider-ids';
+import {
+  isSwitchable,
+  PROVIDER_IDS,
+  SWITCHABLE_IDS,
+  type ProviderId,
+  type SwitchableId,
+} from '../core/provider-ids';
 import { LIBRARY_META_KEY, LIBRARY_SOURCES, type LibraryStatus } from '../background/library-store';
 import type { Report } from '../core/result';
 import {
@@ -16,7 +22,7 @@ import {
   type Settings,
   type Theme,
 } from '../core/settings';
-import { PROVIDER_LIST, toInfo } from '../providers/registry';
+import { getProvider, PROVIDER_LIST, toInfo } from '../providers/registry';
 import type { Provider } from '../providers/types';
 import { ResultCard } from '../ui/card';
 import { h } from '../ui/dom';
@@ -142,7 +148,8 @@ function renderKeyField(
     h(
       'div',
       { class: 'field-head' },
-      h('label', { attrs: { for: id } }, provider.name),
+      // Under a source's switch, the name is already there.
+      h('label', { attrs: { for: id } }, isSwitchable(provider.id) ? 'API key' : provider.name),
       h(
         'a',
         { attrs: { href: provider.apiKeyUrl, target: '_blank', rel: 'noopener noreferrer' } },
@@ -159,10 +166,12 @@ function renderKeyField(
 const PREVIEW_VIEW: CardView = {
   kind: 'lookup',
   indicator: { type: 'ipv4', value: '185.220.101.4' },
-  providers: PROVIDER_LIST.filter((provider) => provider.supports.has('ipv4')).map(toInfo),
+  providers: PROVIDER_LIST.filter(
+    (provider) => provider.supports.has('ipv4') && !isSwitchable(provider.id),
+  ).map(toInfo),
 };
 
-const PREVIEW_REPORTS: Record<ProviderId, Report> = {
+const PREVIEW_REPORTS: Partial<Record<ProviderId, Report>> = {
   abuseipdb: {
     verdict: 'malicious',
     headline: '100%',
@@ -213,6 +222,115 @@ const PREVIEW_REPORTS: Record<ProviderId, Report> = {
   },
 };
 
+/** The extra sources, by section of the settings page. */
+const SOURCES: Readonly<
+  Record<SwitchableId, { readonly section: string; readonly also: string; readonly about: string }>
+> = {
+  abusech: {
+    section: 'sources-hashes',
+    also: 'MalwareBazaar · ThreatFox',
+    about:
+      'Names the malware family behind a file hash and the C2 servers and payload links tied to it, so it also checks IPs, domains and URLs. Free key; the free plan is for non-commercial use.',
+  },
+  hashlookup: {
+    section: 'sources-hashes',
+    also: 'no key needed',
+    about:
+      'Says whether a hash belongs to known, published software (NSRL and others), which helps rule out false positives. Known doesn’t mean safe.',
+  },
+  urlscan: {
+    section: 'sources-links',
+    also: 'on request',
+    about:
+      'The latest scan of a domain or URL with a picture of the page, or a new unlisted scan, only when you press its button in the card.',
+  },
+};
+
+interface SourceSwitch {
+  readonly input: HTMLInputElement;
+  /** Shows the switch as on or off (and the key field under it). */
+  show(on: boolean): void;
+}
+
+/**
+ * One extra source: a switch that asks the browser for the source's site, and
+ * (when on) its key field. Changing it calls `onChange` to save.
+ */
+function renderSource(
+  id: SwitchableId,
+  keyField: HTMLElement | undefined,
+  onChange: () => Promise<unknown>,
+): SourceSwitch {
+  const provider = getProvider(id);
+  const { section, also, about } = SOURCES[id];
+  const origins = [...(provider.hosts ?? [])];
+  const input = h('input', { attrs: { id: `on-${id}`, type: 'checkbox' } });
+  const status = h('small', { class: 'status', attrs: { role: 'status' } });
+  const allow = h('button', { class: 'btn', attrs: { type: 'button' } }, 'Allow');
+  const access = h(
+    'p',
+    { class: 'banner', attrs: { hidden: '' } },
+    `4NTL isn’t allowed to contact ${provider.name}, so its lookups can’t run.`,
+    allow,
+  );
+  const details = h(
+    'div',
+    { class: 'source-details', attrs: { hidden: '' } },
+    ...(keyField ? [keyField] : []),
+  );
+  const checkAccess = async () => {
+    access.hidden = !input.checked || (await chrome.permissions.contains({ origins }));
+  };
+  const show = (on: boolean) => {
+    input.checked = on;
+    details.hidden = !on || !keyField;
+    void checkAccess();
+  };
+  allow.addEventListener('click', () => {
+    void chrome.permissions.request({ origins }).then(checkAccess);
+  });
+  input.addEventListener('change', () => {
+    setStatus(status, '');
+    if (!input.checked) {
+      show(false);
+      void onChange();
+      chrome.permissions.remove({ origins }).catch(() => undefined);
+      return;
+    }
+    // request() straight from the click: Firefox refuses it after an await.
+    void chrome.permissions
+      .request({ origins })
+      .then((granted) => {
+        show(granted);
+        if (!granted) setStatus(status, 'Not allowed, so this stays off.', 'warn');
+        return onChange();
+      })
+      .catch((error: unknown) => {
+        show(false);
+        setStatus(status, String(error), 'error');
+        return onChange();
+      });
+  });
+  byId(section).append(
+    h(
+      'div',
+      { class: 'field source' },
+      h(
+        'label',
+        { class: 'switch' },
+        input,
+        provider.name,
+        h('span', { class: 'source-name' }, `· ${also}`),
+      ),
+      h('small', {}, about),
+      status,
+      access,
+      details,
+    ),
+  );
+  return { input, show };
+}
+
 /** The theme's own accent, as the color picker should show it. */
 function themeAccent(theme: Theme): string {
   if (theme !== 'auto') return THEME_ACCENTS[theme];
@@ -250,7 +368,12 @@ function createPreview(container: HTMLElement): (appearance: Appearance, delayMs
         lookup: (provider) =>
           new Promise((resolve) =>
             setTimeout(() => {
-              resolve({ ok: true, report: PREVIEW_REPORTS[provider], fetchedAt: 0, cached: false });
+              const report = PREVIEW_REPORTS[provider];
+              resolve(
+                report
+                  ? { ok: true, report, fetchedAt: 0, cached: false }
+                  : { ok: false, error: { code: 'unsupported', message: '' } },
+              );
             }, delayMs),
           ),
         openOptions: () => undefined,
@@ -341,12 +464,19 @@ async function main(): Promise<void> {
   // EchoTrail's key lives in the Windows processes panel; the local library needs none.
   const processesOn = inputById('processes-on');
   const processesDetails = byId('processes-details');
+  const keyElements: Partial<Record<ProviderId, HTMLElement>> = {};
   for (const provider of PROVIDER_LIST) {
     if (provider.keyless) continue;
     const { element, field } = renderKeyField(provider, scheduleSave);
     fields[provider.id] = field;
+    keyElements[provider.id] = element;
+    // Extra sources show their key under their switch.
+    if (isSwitchable(provider.id)) continue;
     (provider.id === 'echotrail' ? byId('echotrail-key') : byId('providers')).append(element);
   }
+  const sources = Object.fromEntries(
+    SWITCHABLE_IDS.map((id) => [id, renderSource(id, keyElements[id], () => save())]),
+  ) as Record<SwitchableId, SourceSwitch>;
 
   const showNumbers = (settings: Settings) => {
     maxAge.value = String(settings.abuseIpdbMaxAgeDays);
@@ -363,6 +493,7 @@ async function main(): Promise<void> {
         cacheTtlMinutes: cacheTtl.value,
         appearance,
         processes: processesOn.checked,
+        enabled: Object.fromEntries(SWITCHABLE_IDS.map((id) => [id, sources[id].input.checked])),
       }),
     );
     toast.textContent = 'Saved';
@@ -382,6 +513,7 @@ async function main(): Promise<void> {
     setStatus(field.status, keyFormatWarning(provider, field.input.value), 'warn');
   }
   showNumbers(settings);
+  for (const id of SWITCHABLE_IDS) sources[id].show(settings.enabled[id]);
 
   let appearance = settings.appearance;
   const showAppearance = (delayMs: number) => {
@@ -431,8 +563,10 @@ async function main(): Promise<void> {
   const processHosts = {
     origins:
       (chrome.runtime.getManifest() as chrome.runtime.ManifestV3).optional_host_permissions?.filter(
-        // urlscan.io is allowed from its key's Test button, not with Windows processes.
-        (origin) => origin !== '<all_urls>' && !origin.startsWith('https://urlscan.io'),
+        // The extra sources have their own switches.
+        (origin) =>
+          origin !== '<all_urls>' &&
+          !SWITCHABLE_IDS.some((id) => getProvider(id).hosts?.includes(origin)),
       ) ?? [],
   };
   const showProcesses = (on: boolean) => {

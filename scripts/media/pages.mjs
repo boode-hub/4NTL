@@ -131,7 +131,7 @@ const INCIDENT = page(
      <code id="ip">185.220.101.4</code> on port 443. The dropper came from
      <a id="dl" href="https://${PHISH_DOMAIN}/statement">this download link</a> and was quarantined by EDR.</p>
   <h2>Firewall log</h2>
-  <pre id="log">${LOG_LINE.replace('185.220.101.4', '<span id="logip">185.220.101.4</span>')}</pre>
+  <pre id="log">${LOG_LINE.replace('185.220.101.4', '<span id="logip">185.220.101.4</span>').replace(/[0-9a-f]{64}/, '<span id="loghash">$&</span>')}</pre>
 </main>`,
 );
 

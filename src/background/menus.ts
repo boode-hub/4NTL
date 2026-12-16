@@ -3,7 +3,7 @@
  * plus one entry per provider; on a link, "Check this link". Everywhere, last:
  * "Type an IP or domain…". On the toolbar icon, "Saved list".
  */
-import { isProviderId } from '../core/provider-ids';
+import { isProviderId, isSwitchable, type SwitchableId } from '../core/provider-ids';
 import { isProcessProvider, PROVIDER_LIST } from '../providers/registry';
 import type { ProviderScope } from './view';
 
@@ -40,7 +40,9 @@ const ELEMENT_CONTEXTS: [
 ] = ['page', 'image', 'frame', 'video', 'audio', 'editable'];
 
 /** Idempotent: safe to call on every install/update and whenever EchoTrail is switched. */
-export async function registerMenus(options: { processes?: boolean } = {}): Promise<void> {
+export async function registerMenus(
+  options: { processes?: boolean; enabled?: Readonly<Partial<Record<SwitchableId, boolean>>> } = {},
+): Promise<void> {
   await chrome.contextMenus.removeAll();
   // One entry, "4NTL", wherever you right-click; what's inside depends on what you clicked.
   await create({
@@ -64,7 +66,9 @@ export async function registerMenus(options: { processes?: boolean } = {}): Prom
   for (const provider of PROVIDER_LIST) {
     // Process-only sources are asked together, from "Look up as a process or service".
     // On-demand sources (urlscan.io) have their own button in the card.
+    // Extra sources (abuse.ch, CIRCL hashlookup) only while switched on.
     if (isProcessProvider(provider) || provider.onDemand) continue;
+    if (isSwitchable(provider.id) && !options.enabled?.[provider.id]) continue;
     await create({
       id: menuItemId(provider.id),
       parentId: ROOT_ID,

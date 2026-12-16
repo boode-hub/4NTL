@@ -22,7 +22,13 @@ right-clicked is sent to:
 - **Winbindex** (`winbindex.m417z.com`), only if you switched Windows processes
   on and allowed it: the file name you look up (for example `lsass.exe`), with
   no key, to check it against Microsoft's genuine builds,
-- **urlscan.io** (`urlscan.io`), only if you added a urlscan.io key, allowed it,
+- **abuse.ch** (`mb-api.abuse.ch` and `threatfox-api.abuse.ch`), only if you
+  switched it on under **More sources** in the settings, allowed it, and added
+  an abuse.ch key: the hash, IP, domain or URL you look up, to check it against
+  MalwareBazaar and ThreatFox,
+- **CIRCL hashlookup** (`hashlookup.circl.lu`), only if you switched it on and
+  allowed it: the file hash you look up, with no key,
+- **urlscan.io** (`urlscan.io`), only if you switched it on, added a urlscan.io key, allowed it,
   and pressed **Check urlscan.io** on a card: the domain or URL on that card, to
   search urlscan.io's past scans of it. Only if you then press **Scan now** is
   the address submitted for a new scan: urlscan.io's servers visit it, and the
@@ -57,7 +63,9 @@ when you switch Windows processes off.
 Those services handle the requests under their own privacy policies:
 [VirusTotal](https://support.virustotal.com/hc/en-us/articles/115002168385-Privacy-Policy),
 [AbuseIPDB](https://www.abuseipdb.com/privacy-policy),
-[EchoTrail](https://echotrail.io/privacy/) and
+[EchoTrail](https://echotrail.io/privacy/),
+[abuse.ch](https://abuse.ch/privacy-policy/),
+[CIRCL](https://www.circl.lu/privacy/) and
 [urlscan.io](https://urlscan.io/privacy/).
 
 ## Paying for the store edition (Chrome Web Store / Firefox Add-ons only)

@@ -9,7 +9,7 @@ import { parseIndicator, type Indicator } from '../core/indicator';
 import type { CardView, InspectResponse } from '../core/messages';
 import type { ProviderId } from '../core/provider-ids';
 import type { FrameTarget } from './present';
-import { buildView, CAPTURE_NOTICE, NO_LINK_NOTICE, viewForIndicators } from './view';
+import { buildView, CAPTURE_NOTICE, DEFAULT_SKIP, NO_LINK_NOTICE, viewForIndicators } from './view';
 
 export interface LinkCheck {
   readonly target: FrameTarget | undefined;
@@ -67,7 +67,7 @@ export async function checkLink(check: LinkCheck, deps: LinkDeps): Promise<CardV
       : { urls: [] };
   const indicators = indicatorsFromUrls(found.urls);
   // No link at all: an IP, domain or hash written in what was clicked (a table cell, a field).
-  const skip = check.skip ?? [];
+  const skip = check.skip ?? DEFAULT_SKIP;
   const fromText =
     indicators.length === 0 && found.text ? buildView(found.text, 'all', { skip }) : undefined;
 
@@ -85,7 +85,7 @@ export async function checkCaptured(
   url: string,
   target: FrameTarget | undefined,
   present: LinkDeps['present'],
-  skip: readonly ProviderId[] = [],
+  skip: readonly ProviderId[] = DEFAULT_SKIP,
 ): Promise<CardView> {
   const view = viewForIndicators(indicatorsFromUrls([url]), 'all', false, skip);
   await present(view.kind === 'notice' ? NO_LINK_NOTICE : view, target);

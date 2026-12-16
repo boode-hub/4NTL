@@ -7,7 +7,7 @@ import type { CacheHit } from '../core/cache';
 import { LookupError, toFailure } from '../core/errors';
 import { indicatorKey, type Indicator } from '../core/indicator';
 import { isPublicAddress } from '../core/ip';
-import type { ProviderId } from '../core/provider-ids';
+import { isSwitchable, type ProviderId } from '../core/provider-ids';
 import type { LookupFailure, LookupOutcome, Report } from '../core/result';
 import type { Settings } from '../core/settings';
 import { PROVIDERS } from '../providers/registry';
@@ -144,6 +144,9 @@ export class LookupService {
           'Windows processes are turned off in 4NTL’s settings.',
         );
       }
+      if (isSwitchable(provider.id) && !settings.enabled[provider.id]) {
+        throw new LookupError('unsupported', `${provider.name} is turned off in 4NTL’s settings.`);
+      }
       const apiKey = provider.keyless ? '' : settings.apiKeys[provider.id];
       // Not allowed to contact the provider's site: say so, rather than fail as if offline.
       const { hasAccess } = this.#deps;
@@ -152,7 +155,7 @@ export class LookupService {
           'no_permission',
           isProcessProvider(provider)
             ? `4NTL isn’t allowed to contact ${provider.name}. Open the settings and press Allow under Windows processes.`
-            : `4NTL isn’t allowed to contact ${provider.name}. Open the settings and press Test next to its key.`,
+            : `4NTL isn’t allowed to contact ${provider.name}. Open the settings and press Allow next to it.`,
         );
       }
       if (!provider.keyless && !apiKey) {

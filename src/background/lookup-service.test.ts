@@ -63,6 +63,24 @@ describe('LookupService and Windows processes', () => {
     }
   });
 
+  it('never asks an extra source that is switched off, key or not', async () => {
+    const fetch = vi.fn();
+    const settings = { ...TEST_SETTINGS, apiKeys: { ...TEST_SETTINGS.apiKeys, abusech: 'k' } };
+    const service = new LookupService({
+      cache: new TtlCache<Report>(new MemoryStore(), { prefix: 'c:', maxEntries: 5 }),
+      loadSettings: () => Promise.resolve(settings),
+      fetch,
+    });
+    const hash: Indicator = { type: 'sha256', value: 'a'.repeat(64) };
+    for (const id of ['abusech', 'hashlookup'] as const) {
+      expect(await service.lookup(id, hash)).toMatchObject({
+        ok: false,
+        error: { code: 'unsupported', message: expect.stringContaining('turned off') as string },
+      });
+    }
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it('EchoTrail’s site not allowed: says so (with Open settings) and sends nothing', async () => {
     const fetch = vi.fn();
     const hasAccess = vi.fn(() => Promise.resolve(false));

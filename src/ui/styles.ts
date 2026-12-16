@@ -172,6 +172,8 @@ export const CARD_CSS = /* css */ `
 .logo-abuseipdb .logo-ring { stroke: light-dark(#e00000, #ff4d4d); }
 .logo-library .logo-stroke { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-linecap: round; }
 .logo-urlscan .logo-stroke { fill: none; stroke: var(--accent); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.logo-abusech .logo-stroke { fill: none; stroke: light-dark(#b42318, #f97066); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.logo-hashlookup .logo-stroke { fill: none; stroke: light-dark(#067647, #47cd89); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 .logo-echotrail .logo-stroke { fill: none; stroke: light-dark(#1f94d2, #4fb3ea); stroke-width: 1.4; stroke-linecap: round; }
 
 .pill {

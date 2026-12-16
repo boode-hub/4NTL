@@ -19,8 +19,16 @@ const PROCESS_HOSTS = [
   'https://winbindex.m417z.com',
 ];
 
-/** urlscan.io: optional, asked for when the user tests their urlscan.io key. */
-const URLSCAN_HOST = 'https://urlscan.io';
+/**
+ * Extra sources, each asked for when the user switches it on in the settings:
+ * abuse.ch (MalwareBazaar, ThreatFox), CIRCL hashlookup and urlscan.io.
+ */
+const SOURCE_HOSTS = [
+  'https://mb-api.abuse.ch',
+  'https://threatfox-api.abuse.ch',
+  'https://hashlookup.circl.lu',
+  'https://urlscan.io',
+];
 
 const ICONS = {
   16: 'icons/icon-16.png',
@@ -44,7 +52,7 @@ export function createManifest({ version, e2e = false, store = false }) {
     short_name: '4NTL',
     version,
     description:
-      'Select an IP, hash, domain, URL or process, right-click, and see VirusTotal, AbuseIPDB, urlscan.io and EchoTrail where you are.',
+      'Select an IP, hash, domain, URL or process, right-click, and see VirusTotal, AbuseIPDB, abuse.ch and more where you are.',
     minimum_chrome_version: '123',
     // Chromium ignores this block.
     browser_specific_settings: {
@@ -80,11 +88,10 @@ export function createManifest({ version, e2e = false, store = false }) {
     ],
     // Off unless the user turns on "Work inside embedded frames" in the settings:
     // lets 4NTL read selections and links in frames from other sites (some consoles).
-    // Windows processes: asked for when the user switches them on in the settings.
-    // urlscan.io: asked for when the user tests their urlscan.io key.
+    // Windows processes and the extra sources: asked for when switched on in the settings.
     optional_host_permissions: [
       '<all_urls>',
-      ...[...PROCESS_HOSTS, URLSCAN_HOST].map((origin) => `${origin}/*`),
+      ...[...PROCESS_HOSTS, ...SOURCE_HOSTS].map((origin) => `${origin}/*`),
     ],
     // Store edition: ExtensionPay's script on its own site tells 4NTL about a purchase.
     ...(store
@@ -108,7 +115,7 @@ export function createManifest({ version, e2e = false, store = false }) {
         "script-src 'self'",
         "style-src 'self' 'unsafe-inline'",
         "img-src 'self'",
-        `connect-src ${[...hosts, ...PROCESS_HOSTS, URLSCAN_HOST].join(' ')}`,
+        `connect-src ${[...hosts, ...PROCESS_HOSTS, ...SOURCE_HOSTS].join(' ')}`,
         "base-uri 'none'",
         "form-action 'none'",
       ].join('; '),

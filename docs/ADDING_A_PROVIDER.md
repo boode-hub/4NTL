@@ -29,6 +29,12 @@ one-line edits. Nothing in the UI, caching or messaging needs to change.
 4. **Allow its API host** in `scripts/manifest.mjs` (`API_HOSTS`). This updates
    both `host_permissions` and the extension's `connect-src` CSP.
 
+   A source that isn't for everyone goes under **More sources** with its own
+   switch, off by default: add its id to `SWITCHABLE_IDS` (same file), give it
+   `hosts` (its API origins) and list them in `SOURCE_HOSTS` instead of
+   `API_HOSTS` (optional host permissions, asked for when switched on), and
+   describe it in `SOURCES` in `src/options/options.ts`.
+
 5. **Test it**: record real (trimmed) responses into `tests/fixtures/greynoise/`
    and copy the structure of `src/providers/abuseipdb.test.ts`: request shape,
    report mapping, every error status, malformed bodies, the key check.
