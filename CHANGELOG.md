@@ -6,6 +6,8 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-16
+
 ### Added
 
 - **More sources for file hashes**, each off until you switch it on:
