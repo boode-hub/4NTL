@@ -1,6 +1,6 @@
 # 4NTL privacy policy
 
-_Last updated: 23 December 2026_
+_Last updated: 24 December 2026_
 
 4NTL is a browser extension that looks up IP addresses, domains, URLs and file
 hashes on VirusTotal and AbuseIPDB when you ask it to. This policy explains
@@ -92,12 +92,12 @@ Those services handle the requests under their own privacy policies:
 [Google DNS](https://developers.google.com/speed/public-dns/privacy) and
 [HackerTarget](https://hackertarget.com/privacy-policy/).
 
-## Paying for the store edition (Chrome Web Store / Firefox Add-ons only)
+## The paid edition (not switched on)
 
-The free edition on GitHub never contacts any payment service. The store edition
-is free for everyone who installed it before 15 November 2026; later installs get
-a 3-day trial and then a one-time $2 unlock. Payments are handled by
-**ExtensionPay** (`extensionpay.com`) and **Stripe**:
+The free edition, the one in the store today, never contacts any payment service.
+The paid edition is free for everyone who installed 4NTL before 15 November 2026;
+later installs get a 3-day trial and then a one-time $2 unlock. Its payments are
+handled by **ExtensionPay** (`extensionpay.com`) and **Stripe**:
 
 - When you click **Unlock** or **Restore purchase**, the extension asks
   ExtensionPay for an anonymous key and opens its page. You pay, or enter the
@@ -106,9 +106,9 @@ a 3-day trial and then a one-time $2 unlock. Payments are handled by
 - To know whether you've paid, the extension sends that anonymous key to
   ExtensionPay (at most hourly during and after the trial; never once you've
   paid or if you installed early). The answer is remembered on your computer.
-- The key and the date you first installed are kept in your browser's synced
-  extension storage, so a purchase or early install is recognised on your other
-  computers when you're signed in to the browser.
+- That key, and the date you first installed 4NTL (the free edition keeps this date
+  too), are kept in your browser's synced extension storage, so a purchase or early
+  install is recognised on your other computers when you're signed in to the browser.
 
 ExtensionPay's privacy policy: <https://extensionpay.com/privacy>. Stripe's:
 <https://stripe.com/privacy>.
@@ -141,13 +141,13 @@ ExtensionPay's privacy policy: <https://extensionpay.com/privacy>. Stripe's:
 ## What 4NTL does not do
 
 - No analytics, telemetry, tracking or advertising. The only third-party code is
-  ExtensionPay's payment library, in the store edition only.
+  ExtensionPay's payment library, in the paid edition only.
 - No accounts, no sign-in, no personal information collected.
 - It does not read or change pages you don't use it on. It only runs on a page
   after you invoke it there, and then only to show the result card, to read the
   selection, or to find where a right-clicked link or button leads.
 - No data is sold, shared or transferred to anyone, other than the lookups you
-  request going to the service you chose and, in the store edition, the
+  request going to the service you chose and, in the paid edition, the
   anonymous payment key going to ExtensionPay.
 
 ## Removing your data
