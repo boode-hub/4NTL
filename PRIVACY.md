@@ -1,6 +1,6 @@
 # 4NTL privacy policy
 
-_Last updated: 24 December 2026_
+_Last updated: 25 December 2026_
 
 4NTL is a browser extension that looks up IP addresses, domains, URLs and file
 hashes on VirusTotal and AbuseIPDB when you ask it to. This policy explains
@@ -15,8 +15,9 @@ right-clicked is sent to:
 
 - **VirusTotal** (`www.virustotal.com`, operated by Google). Only if you press **More**
   on its result, 4NTL asks VirusTotal again, for the IOCs related to it and for a file's
-  MITRE ATT&CK techniques. For an IP, domain or URL, that file is one VirusTotal has
-  tied to it, named by its hash; and/or
+  MITRE ATT&CK techniques. For an IP or domain, that file is one VirusTotal has tied to
+  it, named by its hash. For a URL, 4NTL asks about the file it served (by its hash),
+  its domain or its IP; and/or
 - **AbuseIPDB** (`api.abuseipdb.com`), and/or
 - **EchoTrail** (`api.echotrail.io`), only if you switched on "Look up Windows
   processes and services" in the settings, allowed it, and added an EchoTrail
@@ -128,6 +129,9 @@ ExtensionPay's privacy policy: <https://extensionpay.com/privacy>. Stripe's:
   AbuseIPDB report window) are stored in your browser's local extension
   storage on your computer. They are never synced to your Google account and
   never sent anywhere except each key to its own service.
+- **A backup file**, only when you press **Back up** in the settings: your API keys and
+  settings, encrypted with a password you choose. Your browser saves it on your computer.
+  4NTL sends it nowhere and doesn't keep the password: without it, nobody can open the file.
 - **Your saved list**: the indicators you choose to save from a card, with
   their verdict summary, country and the time you saved them. It stays in your
   browser's local extension storage until you remove entries or clear the list,
@@ -153,7 +157,8 @@ ExtensionPay's privacy policy: <https://extensionpay.com/privacy>. Stripe's:
 ## Removing your data
 
 Delete your keys in the 4NTL settings page, or remove the extension: the
-browser then deletes everything 4NTL stored.
+browser then deletes everything 4NTL stored. Backup files you saved stay on your
+computer until you delete them.
 
 ## Contact
 
